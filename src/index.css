@@ -3475,6 +3475,14 @@ body.sidebar-open-locked .app-sidebar {
   .md\:justify-between {
     justify-content: space-between;
   }
+
+  .md\:justify-end {
+    justify-content: flex-end;
+  }
+
+  .md\:w-auto {
+    width: auto;
+  }
 }
 
 @media (min-width: 1024px) {

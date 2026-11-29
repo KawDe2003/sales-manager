@@ -557,8 +557,8 @@ const QuoteCard = ({
       )}
 
       {/* Detail & Action Row */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between items-end md:items-center gap-4 pt-4 border-t border-panel">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between items-start gap-4 pt-4 border-t border-panel">
+        <div style={{ flexShrink: 0 }}>
           <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px', whiteSpace: 'nowrap' }}>
             Net Offer Total
           </div>
@@ -568,7 +568,7 @@ const QuoteCard = ({
           </div>
         </div>
 
-        <div className="action-bar md:justify-end w-full" style={{ flexWrap: 'wrap', gap: '6px' }}>
+        <div className="action-bar md:justify-end" style={{ flexWrap: 'wrap', gap: '8px', flex: '1 1 auto', minWidth: 0 }}>
           <a 
             href={previewLink} 
             target="_blank" 

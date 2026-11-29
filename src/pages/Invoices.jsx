@@ -744,10 +744,10 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-4 border-t border-panel">
-        <div>
-          <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>Outstanding Balance</div>
-          <div style={{ fontWeight: 850, color: 'var(--text-primary)', fontSize: '1.15rem', fontFamily: 'var(--font-display)' }}>
+      <div className="flex flex-col md:flex-row md:items-center justify-between items-start gap-4 pt-4 border-t border-panel">
+        <div style={{ flexShrink: 0 }}>
+          <div style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px', whiteSpace: 'nowrap' }}>Outstanding Balance</div>
+          <div style={{ fontWeight: 850, color: 'var(--text-primary)', fontSize: '1.15rem', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
             <span style={{ color: 'var(--accent-primary)', fontSize: '0.8rem', marginRight: '4px' }}>LKR</span>
             {amountDue.toLocaleString()}
           </div>
@@ -758,7 +758,7 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
           )}
         </div>
 
-        <div className="action-bar md:justify-end w-full flex items-center gap-2 flex-wrap">
+        <div className="action-bar md:justify-end flex items-center gap-2 flex-wrap" style={{ flex: '1 1 auto', minWidth: 0 }}>
           {/* WhatsApp Button (Sends Invoice Link) */}
           <button 
             className="btn btn-sm"
