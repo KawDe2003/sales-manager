@@ -264,9 +264,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
     }));
   };
 
-  const handleSavePO = (e) => {
-    e.preventDefault();
-    if (!poForm.supplierId) {
+  const savePOWithStatus = (overrideStatus) => {
+    const isDraft = overrideStatus === 'Draft';
+    if (!isDraft && !poForm.supplierId) {
       showNotification('Please select a supplier', 'error');
       return;
     }
@@ -281,7 +281,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
         totalCost: (Number(it.quantity) || 1) * (Number(it.unitCost) || 0)
       }));
 
-    if (lineItems.length === 0) {
+    if (!isDraft && lineItems.length === 0) {
       showNotification('Please add at least one line item with a valid name', 'error');
       return;
     }
@@ -292,7 +292,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
 
     const createdPO = addPurchaseOrder({
       supplierId: poForm.supplierId,
-      supplierName: supplier ? supplier.name : 'Unknown Supplier',
+      supplierName: supplier ? supplier.name : (isDraft ? 'Draft Supplier' : 'Unknown Supplier'),
       supplierPhone: supplier?.phone || '',
       supplierEmail: supplier?.email || '',
       supplierAddress: supplier?.address || '',
@@ -300,7 +300,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       supplierVatNumber: supplier?.vatNumber || '',
       isVatRegistered: Boolean(supplier?.isVatRegistered),
       expectedDelivery: poForm.expectedDelivery || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-      status: poForm.status,
+      status: overrideStatus || poForm.status,
       subtotal,
       applyVat: poForm.applyVat,
       vatRate: Number(poForm.vatRate) || 18,
@@ -310,7 +310,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
     });
 
     setShowPOModal(false);
-    if (createdPO) {
+    if (createdPO && !isDraft) {
       setNewlyCreatedPO(createdPO);
     }
 
@@ -322,6 +322,11 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       vatRate: 18,
       items: [{ name: '', quantity: 1, unitCost: 0 }]
     });
+  };
+
+  const handleSavePO = (e) => {
+    e.preventDefault();
+    savePOWithStatus();
   };
 
   const handleSaveSupplier = (e) => {
@@ -1087,6 +1092,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
 
               <div className="flex justify-end gap-3" style={{ marginTop: '10px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setShowPOModal(false)}>Cancel</button>
+                <button type="button" className="btn btn-secondary" onClick={() => savePOWithStatus('Draft')}>Save as Draft</button>
                 <button type="submit" className="btn btn-primary">Issue Purchase Order</button>
               </div>
             </form>
@@ -1097,8 +1103,12 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       <DiscardDraftModal
         isOpen={showPODiscardConfirm}
         title="Discard purchase order draft?"
-        message="You have unsaved changes in this purchase order. Are you sure you want to discard them?"
+        message="You have unsaved changes in this purchase order. Would you like to save it as a draft or discard it?"
         onKeepEditing={() => setShowPODiscardConfirm(false)}
+        onSaveDraft={() => {
+          setShowPODiscardConfirm(false);
+          savePOWithStatus('Draft');
+        }}
         onDiscard={() => {
           setShowPODiscardConfirm(false);
           setShowPOModal(false);

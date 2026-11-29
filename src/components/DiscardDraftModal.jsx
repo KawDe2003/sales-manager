@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Save } from 'lucide-react';
 
 /**
  * Confirmation dialog shown when the user clicks outside (or closes) a document
@@ -11,6 +11,7 @@ const DiscardDraftModal = ({
   title = 'Discard unsaved draft?',
   message = 'You have unsaved changes in this document. Are you sure you want to discard them?',
   onKeepEditing,
+  onSaveDraft,
   onDiscard
 }) => {
   if (!isOpen || typeof document === 'undefined') return null;
@@ -38,7 +39,7 @@ const DiscardDraftModal = ({
         className="glass-panel app-modal-dialog"
         style={{
           width: '100%',
-          maxWidth: '420px',
+          maxWidth: '460px',
           padding: '24px',
           borderRadius: '16px',
           background: 'var(--panel-bg, var(--surface))',
@@ -73,7 +74,7 @@ const DiscardDraftModal = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-secondary"
@@ -82,6 +83,23 @@ const DiscardDraftModal = ({
           >
             Keep Editing
           </button>
+          {onSaveDraft && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{
+                padding: '8px 16px',
+                fontSize: '0.85rem',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+              onClick={onSaveDraft}
+            >
+              <Save size={14} /> Save as Draft
+            </button>
+          )}
           <button
             type="button"
             className="btn"

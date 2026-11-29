@@ -3918,18 +3918,20 @@ export default function StoreContextProvider({ children }) {
     setInvoices(prev => [...prev, newInvoice]);
     syncInvoiceToSupabase(newInvoice);
 
-    try {
-      createJournalEntry({
-        date: newInvoice.date,
-        reference: newInvoice.invoiceNumber,
-        description: `Invoice issued to ${newInvoice.prospectName || 'Customer'}`,
-        lines: [
-          { accountId: '1100', debit: Number(newInvoice.amount) || 0, credit: 0 },
-          { accountId: '4010', debit: 0, credit: Number(newInvoice.amount) || 0 }
-        ]
-      });
-    } catch (err) {
-      console.warn('[Journal Entry Auto-Post Failed for Invoice]', err);
+    if (newInvoice.status !== 'Draft') {
+      try {
+        createJournalEntry({
+          date: newInvoice.date,
+          reference: newInvoice.invoiceNumber,
+          description: `Invoice issued to ${newInvoice.prospectName || 'Customer'}`,
+          lines: [
+            { accountId: '1100', debit: Number(newInvoice.amount) || 0, credit: 0 },
+            { accountId: '4010', debit: 0, credit: Number(newInvoice.amount) || 0 }
+          ]
+        });
+      } catch (err) {
+        console.warn('[Journal Entry Auto-Post Failed for Invoice]', err);
+      }
     }
 
     // Auto-deduct stock if invoice contains items

@@ -1029,6 +1029,38 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
     }
   };
 
+  const buildInvoicePayload = (overrideStatus) => {
+    const subtotal = calculateSubtotal(formData.items);
+    const discountVal = calculateDiscount(formData.discount);
+    const taxAmountVal = calculateTaxAmount(formData.items, formData.discount, taxRate);
+    const netTotal = calculateNetTotal(formData.items, formData.discount, taxRate);
+    const finalItems = [...formData.items];
+    if (discountVal > 0) {
+      finalItems.push({ name: 'Discount', price: -discountVal, quantity: 1, isDiscount: true });
+    }
+    const finalPlan = (enableInstallments && generateInstallmentSchedule)
+      ? generateInstallmentSchedule(netTotal, installmentCount, downPayment, formData.date, installmentFrequency)
+      : null;
+
+    return {
+      ...formData,
+      ...(overrideStatus ? { status: overrideStatus } : {}),
+      subtotal,
+      discount: discountVal,
+      taxRate: Number(taxRate || 0),
+      taxAmount: taxAmountVal,
+      tax: taxAmountVal,
+      amount: netTotal,
+      items: finalItems,
+      installmentPlan: finalPlan
+    };
+  };
+
+  const handleSaveAsDraft = () => {
+    onSave(buildInvoicePayload('Draft'));
+    onClose();
+  };
+
   if (typeof document === 'undefined') return null;
 
   return createPortal(
@@ -1104,28 +1136,7 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
 
         <form onSubmit={(e) => {
           e.preventDefault();
-          const subtotal = calculateSubtotal(formData.items);
-          const discountVal = calculateDiscount(formData.discount);
-          const taxAmountVal = calculateTaxAmount(formData.items, formData.discount, taxRate);
-          const netTotal = calculateNetTotal(formData.items, formData.discount, taxRate);
-          const finalItems = [...formData.items];
-          if (discountVal > 0) {
-            finalItems.push({ name: 'Discount', price: -discountVal, quantity: 1, isDiscount: true });
-          }
-          const finalPlan = (enableInstallments && generateInstallmentSchedule)
-            ? generateInstallmentSchedule(netTotal, installmentCount, downPayment, formData.date, installmentFrequency)
-            : null;
-          onSave({ 
-            ...formData, 
-            subtotal,
-            discount: discountVal,
-            taxRate: Number(taxRate || 0),
-            taxAmount: taxAmountVal,
-            tax: taxAmountVal,
-            amount: netTotal, 
-            items: finalItems, 
-            installmentPlan: finalPlan 
-          });
+          onSave(buildInvoicePayload());
           onClose();
         }} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
           <div style={{ flex: 1, overflowY: 'auto', padding: '20px', paddingBottom: '50px' }}>
@@ -1560,13 +1571,18 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
               paddingBottom: 'max(16px, env(safe-area-inset-bottom, 16px))'
             }}
           >
-            <button type="button" className="btn btn-secondary" style={{ padding: '10px 22px', fontSize: '0.9rem' }} onClick={onClose}>
+            <button type="button" className="btn btn-secondary" style={{ padding: '10px 22px', fontSize: '0.9rem' }} onClick={handleAttemptClose}>
               {isLocked ? 'Close' : 'Discard (Do Not Save)'}
             </button>
             {!isLocked && (
-              <button type="submit" className="btn btn-primary" style={{ padding: '10px 26px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Plus size={18} strokeWidth={3} /> Create Invoice
-              </button>
+              <>
+                <button type="button" className="btn btn-secondary" style={{ padding: '10px 20px', fontSize: '0.9rem' }} onClick={handleSaveAsDraft}>
+                  Save as Draft
+                </button>
+                <button type="submit" className="btn btn-primary" style={{ padding: '10px 26px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Plus size={18} strokeWidth={3} /> Create Invoice
+                </button>
+              </>
             )}
           </div>
         </form>
@@ -1575,8 +1591,12 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
     <DiscardDraftModal
       isOpen={showDiscardConfirm}
       title="Discard invoice draft?"
-      message="You have unsaved changes in this invoice. Are you sure you want to discard them?"
+      message="You have unsaved changes in this invoice. Would you like to save it as a draft or discard it?"
       onKeepEditing={() => setShowDiscardConfirm(false)}
+      onSaveDraft={() => {
+        setShowDiscardConfirm(false);
+        handleSaveAsDraft();
+      }}
       onDiscard={() => {
         setShowDiscardConfirm(false);
         onClose();

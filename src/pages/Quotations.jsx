@@ -931,6 +931,35 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
       return;
     }
 
+    const buildQuotePayload = (overrideStatus) => {
+      const subtotal = calculateSubtotal(formData.items);
+      const discountVal = calculateDiscount(formData.discount);
+      const taxAmountVal = calculateTaxAmount(formData.items, formData.discount, taxRate);
+      const netTotalVal = calculateNetTotal(formData.items, formData.discount, taxRate);
+
+      const finalItems = [...formData.items];
+      if (discountVal > 0) {
+        finalItems.push({ name: 'Discount', price: -discountVal, quantity: 1, isDiscount: true });
+      }
+
+      return {
+        ...formData,
+        ...(overrideStatus ? { status: overrideStatus } : {}),
+        items: finalItems,
+        subtotal,
+        discount: discountVal,
+        taxRate: Number(taxRate || 0),
+        taxAmount: taxAmountVal,
+        tax: taxAmountVal,
+        amount: netTotalVal
+      };
+    };
+
+    onSave(buildQuotePayload());
+    onClose();
+  };
+
+  const handleSaveAsDraft = () => {
     const subtotal = calculateSubtotal(formData.items);
     const discountVal = calculateDiscount(formData.discount);
     const taxAmountVal = calculateTaxAmount(formData.items, formData.discount, taxRate);
@@ -943,6 +972,7 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
 
     onSave({
       ...formData,
+      status: 'Draft',
       items: finalItems,
       subtotal,
       discount: discountVal,
@@ -1617,18 +1647,28 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
               type="button" 
               className="btn btn-secondary" 
               style={{ height: '36px', padding: '0 16px', fontSize: '0.82rem' }} 
-              onClick={onClose}
+              onClick={handleAttemptClose}
             >
               {isLocked ? 'Close' : 'Discard'}
             </button>
             {!isLocked && (
-              <button 
-                type="submit" 
-                className="btn btn-primary" 
-                style={{ height: '36px', padding: '0 18px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
-              >
-                <Plus size={16} /> Save Quotation
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ height: '36px', padding: '0 16px', fontSize: '0.82rem', fontWeight: 700 }}
+                  onClick={handleSaveAsDraft}
+                >
+                  Save as Draft
+                </button>
+                <button 
+                  type="submit" 
+                  className="btn btn-primary" 
+                  style={{ height: '36px', padding: '0 18px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Plus size={16} /> Save Quotation
+                </button>
+              </>
             )}
           </div>
         </form>
@@ -1637,8 +1677,12 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     <DiscardDraftModal
       isOpen={showDiscardConfirm}
       title="Discard quotation draft?"
-      message="You have unsaved changes in this quotation. Are you sure you want to discard them?"
+      message="You have unsaved changes in this quotation. Would you like to save it as a draft or discard it?"
       onKeepEditing={() => setShowDiscardConfirm(false)}
+      onSaveDraft={() => {
+        setShowDiscardConfirm(false);
+        handleSaveAsDraft();
+      }}
       onDiscard={() => {
         setShowDiscardConfirm(false);
         onClose();
