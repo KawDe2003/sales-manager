@@ -745,22 +745,22 @@ const SharedDocument = () => {
         <div className="shared-doc-card-inner" style={{ padding: 'clamp(28px, 5vw, 48px)' }}>
           
           {/* TOP DOCUMENT HEADER */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '24px', marginBottom: '36px' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
+            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
                 <span style={{ 
                   background: '#e0e7ff', 
                   color: '#4338ca', 
-                  padding: '6px 14px', 
+                  padding: '5px 12px', 
                   borderRadius: '20px', 
-                  fontSize: '0.72rem', 
+                  fontSize: '0.7rem', 
                   fontWeight: 800, 
                   textTransform: 'uppercase', 
                   letterSpacing: '0.08em' 
                 }}>
                   {docTitle}
                 </span>
-                <span style={{ color: '#0f172a', fontWeight: 800, fontSize: '1.2rem', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap' }}>
+                <span style={{ color: '#0f172a', fontWeight: 800, fontSize: '1.15rem', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap' }}>
                   #{docNumber}
                 </span>
                 {(docData.quoteRef || docData.quotationNumber || docData.quotation_number) && (
@@ -781,19 +781,12 @@ const SharedDocument = () => {
                 )}
               </div>
               
-              <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', fontWeight: 900, color: '#0f172a', margin: '0 0 8px 0', letterSpacing: '-0.03em', lineHeight: 1.1 }}>
+              <h1 style={{ fontSize: 'clamp(1.4rem, 4vw, 2.2rem)', fontWeight: 900, color: '#0f172a', margin: 0, letterSpacing: '-0.03em', lineHeight: 1.15 }}>
                 {customerName}
               </h1>
 
-              {recipientAddress && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#64748b', fontSize: '0.85rem', fontWeight: 500, marginBottom: '12px' }}>
-                  <MapPin size={14} style={{ color: '#94a3b8', flexShrink: 0 }} />
-                  <span>{recipientAddress}</span>
-                </div>
-              )}
-
               {isPO && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
                   {docData.applyVat ? (
                     <span style={{ 
                       background: 'rgba(16, 185, 129, 0.12)', color: '#059669', 
@@ -821,25 +814,17 @@ const SharedDocument = () => {
                   )}
                 </div>
               )}
-
-              <div>
-                <div style={{ color: '#64748b', fontSize: '0.7rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                  ISSUE DATE
-                </div>
-                <div style={{ color: '#0f172a', fontWeight: 700, fontSize: '0.95rem' }}>
-                  {new Date(docData.date || '2026-08-07').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                </div>
-              </div>
             </div>
 
             {/* COMPANY LOGO & BRAND DETAILS */}
-            <div style={{ textAlign: 'left' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left' }}>
               <div style={{ 
-                width: '56px', height: '56px', borderRadius: '16px', 
+                width: '48px', height: '48px', borderRadius: '12px', 
                 background: (smsConfig.receiptLogo || smsConfig.companyLogo) ? '#ffffff' : '#f1f5f9', 
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                marginBottom: '14px', border: '1px solid #e2e8f0',
-                overflow: 'hidden'
+                border: '1px solid #e2e8f0',
+                overflow: 'hidden',
+                flexShrink: 0
               }}>
                 {(smsConfig.receiptLogo || smsConfig.companyLogo) ? (
                   <img 
@@ -848,27 +833,29 @@ const SharedDocument = () => {
                     style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} 
                   />
                 ) : (
-                  isQuote ? <FileText size={28} color="#0f172a" /> : 
-                  isReceipt ? <CheckCircle size={28} color="#10b981" /> : 
-                  <Receipt size={28} color="#0f172a" />
+                  isQuote ? <FileText size={24} color="#0f172a" /> : 
+                  isReceipt ? <CheckCircle size={24} color="#10b981" /> : 
+                  <Receipt size={24} color="#0f172a" />
                 )}
               </div>
-              <div style={{ color: '#0f172a', fontWeight: 900, fontSize: '1.1rem', marginBottom: '2px' }}>
-                {smsConfig.companyName || 'Seynex Technology'}
-              </div>
-              {smsConfig.companyAddress && (
-                <div style={{ color: '#64748b', fontSize: '0.78rem', fontWeight: 500, marginBottom: '2px' }}>
-                  {smsConfig.companyAddress}
+              <div>
+                <div style={{ color: '#0f172a', fontWeight: 900, fontSize: '1.02rem', marginBottom: '2px' }}>
+                  {smsConfig.companyName || 'Seynex Technology'}
                 </div>
-              )}
-              <div style={{ color: '#94a3b8', fontSize: '0.78rem', fontWeight: 500 }}>
-                {smsConfig.companyEmail || 'seynextech@gmail.com'} {smsConfig.companyPhone ? `• ${smsConfig.companyPhone}` : ''}
-              </div>
-              {smsConfig.vatNumber && (
-                <div style={{ color: 'var(--accent-primary, #059669)', fontSize: '0.75rem', fontWeight: 700, marginTop: '2px' }}>
-                  VAT Reg No: {smsConfig.vatNumber}
+                {smsConfig.companyAddress && (
+                  <div style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 500, marginBottom: '2px' }}>
+                    {smsConfig.companyAddress}
+                  </div>
+                )}
+                <div style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 500 }}>
+                  {smsConfig.companyEmail || 'seynextech@gmail.com'} {smsConfig.companyPhone ? `• ${smsConfig.companyPhone}` : ''}
                 </div>
-              )}
+                {smsConfig.vatNumber && (
+                  <div style={{ color: 'var(--accent-primary, #059669)', fontSize: '0.72rem', fontWeight: 700, marginTop: '2px' }}>
+                    VAT Reg No: {smsConfig.vatNumber}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
