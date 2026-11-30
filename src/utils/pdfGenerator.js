@@ -512,17 +512,18 @@ export const generateDocumentPDF = (type, documentData, items) => {
         const unitPriceDisplay = item.isOptional && unitPrice === 0
           ? 'Optional'
           : (hasChildren && unitPrice === 0 ? '—' : formatLKR(unitPrice));
-        const lineTotalDisplay = item.isOptional
-          ? (unitPrice * getItemQty(item) > 0 ? `${formatLKR(unitPrice * getItemQty(item))}\n(Optional)` : 'Optional')
-          : formatLKR(lineTotalVal);
+        const lineTotalDisplay = item.isOptional ? 'Optional' : formatLKR(lineTotalVal);
         const displayName = item.isOptional && !/\(optional\)/i.test(rawName)
           ? `${rawName} (Optional)`
           : rawName;
+        const cleanDesc = rawDesc && !/^\(?optional\)?$/i.test(rawDesc.trim())
+          ? rawDesc
+          : `${classification} • ${cycle}`;
 
         tableBody.push([
           String(pIdx + 1),
           displayName,
-          rawDesc || `${classification} • ${cycle}`,
+          cleanDesc,
           unitPriceDisplay,
           String(getItemQty(item)),
           lineTotalDisplay
@@ -537,17 +538,19 @@ export const generateDocumentPDF = (type, documentData, items) => {
               ? 'Optional'
               : (cPrice > 0 ? formatLKR(cPrice) : '0');
             const cTotalDisplay = child.isOptional
-              ? (cTotal > 0 ? `${formatLKR(cTotal)}\n(Optional)` : 'Optional')
+              ? 'Optional'
               : (cTotal > 0 ? formatLKR(cTotal) : '0');
             const cNameRaw = child.name || 'Sub-item';
             const cNameDisplay = child.isOptional && !/\(optional\)/i.test(cNameRaw)
               ? `— ${cNameRaw} (Optional)`
               : `— ${cNameRaw}`;
+            const cRawDesc = child.description || child.desc || '';
+            const cCleanDesc = cRawDesc && !/^\(?optional\)?$/i.test(cRawDesc.trim()) ? cRawDesc : '';
             childRowIndices.add(tableBody.length);
             tableBody.push([
               `${pIdx + 1}.${cIdx + 1}`,
               cNameDisplay,
-              child.description || child.desc || '',
+              cCleanDesc,
               cUnitDisplay,
               String(cQty),
               cTotalDisplay
@@ -643,29 +646,35 @@ export const generateDocumentPDF = (type, documentData, items) => {
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
     doc.text(formatLKR(totalAmount), pageWidth - 14, finalY + 6, { align: 'right' });
 
-    // ── Agreement Terms ───────────────────────────────────────────────────────
-    let currentY = finalY + 25;
+    // ── Agreement & Payment Terms ─────────────────────────────────────────────
+    let currentY = finalY + 18;
 
-    if (documentData?.agreementTerms) {
-      const splitTerms = doc.splitTextToSize(documentData.agreementTerms, 180);
-      const requiredSpace = 6 + (splitTerms.length * 4);
-      
-      if (currentY + requiredSpace > pageHeight - 50) {
+    const unifiedTermsText = documentData?.agreementTerms || documentData?.paymentTerms || (
+      isInvoice
+        ? 'Payment is due by the specified due date via bank transfer or approved payment gateway.'
+        : (savedConfig?.quotePaymentTerms || '1. Validity: 30 days from date of issue.\n2. Payment Terms: 50% advance upon proposal acceptance; balance 50% upon delivery and sign-off.')
+    );
+
+    if (unifiedTermsText) {
+      const splitTerms = doc.splitTextToSize(unifiedTermsText, 180);
+      const requiredSpace = 8 + (splitTerms.length * 4.2);
+
+      if (currentY + requiredSpace > pageHeight - 52) {
         doc.addPage();
         currentY = 20;
       }
 
-      doc.setFontSize(11);
-      doc.setFont(undefined, 'bold');
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-      doc.text('Service Agreement & Terms:', 14, currentY);
-      
-      currentY += 6;
-      doc.setFontSize(9);
-      doc.setFont(undefined, 'normal');
+      doc.text(documentData?.agreementTerms ? 'Service Agreement & Terms:' : 'Payment Terms & Validity:', 14, currentY);
+
+      currentY += 5.5;
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 100, 100);
-      
       doc.text(splitTerms, 14, currentY);
+      currentY += (splitTerms.length * 4.2) + 6;
     }
 
     // ── Installment Schedule Table ──────────────────────────────────────────
@@ -712,25 +721,14 @@ export const generateDocumentPDF = (type, documentData, items) => {
       currentY = doc.lastAutoTable.finalY + 6;
     }
 
-    // ── Payment Terms & Bank Account ─────────────────────────────────────────
+    // ── Bank Account / Verification ──────────────────────────────────────────
     const showBank = (isInvoice || savedConfig.showBankDetailsOnDocs) && savedConfig.bankDetails?.accountNumber;
-    const paymentTermsText = documentData?.paymentTerms || (
-      isInvoice
-        ? 'Payment is due by the specified due date via bank transfer or approved payment gateway.'
-        : (savedConfig?.quotePaymentTerms || '50% advance upon proposal acceptance; balance 50% upon delivery and sign-off.')
-    );
-    const termsY = showBank ? pageHeight - 62 : pageHeight - 40;
-    doc.setFontSize(8);
-    doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-    doc.setFont('helvetica', 'bold');
-    doc.text('PAYMENT TERMS:', 14, termsY);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 100, 100);
-    const splitPaymentTerms = doc.splitTextToSize(paymentTermsText, pageWidth - 28);
-    doc.text(splitPaymentTerms.slice(0, 2), 14, termsY + 4.5);
-
     if (showBank) {
-      const bankY = pageHeight - 45;
+      if (currentY > pageHeight - 52) {
+        doc.addPage();
+        currentY = 20;
+      }
+      const bankY = Math.max(currentY + 2, pageHeight - 45);
       doc.setFontSize(8);
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
       doc.setFont('helvetica', 'bold');
@@ -762,10 +760,10 @@ export const generateDocumentPDF = (type, documentData, items) => {
     doc.setTextColor(100, 116, 139);
     doc.text(footerMsg, 14, pageHeight - 24);
 
-    const rawNotes = savedConfig.pdfNotes || 'This document is computer-generated by Seynex Technology Management Suite.';
+    const rawNotes = savedConfig.pdfNotes || 'This document is computer-generated by Seynex Technology.';
     const cleanNotes = rawNotes
-      .replace(/GymSales\s*(Pro)?(\s*Management\s*System)?/gi, 'Seynex Technology Management Suite')
-      .replace(/Seynex Technology Sales Management Suite/gi, 'Seynex Technology Management Suite')
+      .replace(/GymSales\s*(Pro)?(\s*Management\s*System)?/gi, 'Seynex Technology')
+      .replace(/Seynex (Enterprises|Technology)( Sales)? Management Suite/gi, 'Seynex Technology')
       .trim();
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
