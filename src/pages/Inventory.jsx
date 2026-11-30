@@ -61,8 +61,11 @@ const Inventory = () => {
       const cost = item.costPrice || 0;
       const reorder = item.reorderLevel || 5;
 
-      totalRetail += price * qty;
-      totalCost += cost * qty;
+      const isVirtual = item.type === 'Service' || item.type === 'Software' || item.type === 'Software Solution';
+      if (!isVirtual) {
+        totalRetail += price * qty;
+        totalCost += cost * qty;
+      }
 
       if (item.type === 'Hardware' && qty <= reorder) {
         lowStockCount++;
@@ -826,7 +829,11 @@ const StockRow = ({ item, salesData = { unitsSold: 0, salesRevenue: 0 }, onUpdat
         {isService ? '-' : `LKR ${totalProfit.toLocaleString()}`}
       </td>
       <td style={{ textAlign: 'right' }}>
-        <button className="btn btn-secondary btn-sm" onClick={() => onUpdateStock(item.id, qty)}>Save</button>
+        {isService ? (
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Virtual</span>
+        ) : (
+          <button className="btn btn-secondary btn-sm" onClick={() => onUpdateStock(item.id, qty)}>Save</button>
+        )}
       </td>
     </tr>
   );
@@ -935,14 +942,14 @@ const InventoryModal = ({ onClose, onSave, initialData }) => {
           {/* Pricing & Cost Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div className="form-group mb-0">
-              <label className="form-label">
-                Cost Price (LKR)
+              <label className="form-label" style={{ justifyContent: 'flex-start', whiteSpace: 'nowrap' }}>
+                <span>Cost Price (LKR)</span>
                 {isServiceOrSoftware ? (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 'normal', color: 'var(--text-muted)', marginLeft: '6px' }}>
-                    (Optional for {formData.type})
+                  <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>
+                    (Optional)
                   </span>
                 ) : (
-                  <span style={{ color: 'var(--danger)', marginLeft: '4px' }}>*</span>
+                  <span style={{ color: 'var(--danger)' }}>*</span>
                 )}
               </label>
               <input 
@@ -958,14 +965,14 @@ const InventoryModal = ({ onClose, onSave, initialData }) => {
               />
             </div>
             <div className="form-group mb-0">
-              <label className="form-label">
-                Selling Price (LKR)
+              <label className="form-label" style={{ justifyContent: 'flex-start', whiteSpace: 'nowrap' }}>
+                <span>Selling Price (LKR)</span>
                 {formData.type === 'Service' ? (
-                  <span style={{ fontSize: '0.72rem', fontWeight: 'normal', color: 'var(--text-muted)', marginLeft: '6px' }}>
-                    (Optional / Variable on distance)
+                  <span style={{ fontSize: '0.7rem', fontWeight: 500, color: 'var(--text-muted)', textTransform: 'none', letterSpacing: 0 }}>
+                    (Optional)
                   </span>
                 ) : (
-                  <span style={{ color: 'var(--danger)', marginLeft: '4px' }}>*</span>
+                  <span style={{ color: 'var(--danger)' }}>*</span>
                 )}
               </label>
               <input 
@@ -992,31 +999,50 @@ const InventoryModal = ({ onClose, onSave, initialData }) => {
             </span>
           </div>
 
-          {/* Stock & Reorder Level Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div className="form-group mb-0">
-              <label className="form-label">Initial Stock Quantity</label>
-              <input 
-                type="number" 
-                className="form-input" 
-                style={{ height: '42px' }} 
-                disabled={formData.type === 'Service' || formData.type === 'Software'}
-                value={formData.stock || 0} 
-                onChange={e => setFormData({...formData, stock: Number(e.target.value)})} 
-              />
+          {/* Stock & Reorder Level Grid (Hardware / Physical Stock Only) */}
+          {isServiceOrSoftware ? (
+            <div style={{
+              padding: '12px 16px',
+              borderRadius: '10px',
+              marginBottom: '16px',
+              background: 'rgba(99, 102, 241, 0.08)',
+              border: '1px solid rgba(99, 102, 241, 0.25)',
+              fontSize: '0.8rem',
+              color: 'var(--text-secondary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px'
+            }}>
+              <span>
+                <strong style={{ color: 'var(--accent-primary)' }}>Virtual / Non-Stockable Item:</strong>{' '}
+                {formData.type === 'Software' ? 'Software solutions' : 'Services'} do not track physical stock or low-stock alerts.
+              </span>
             </div>
-            <div className="form-group mb-0">
-              <label className="form-label">Low Stock Alert Level</label>
-              <input 
-                type="number" 
-                className="form-input" 
-                style={{ height: '42px' }} 
-                disabled={formData.type === 'Service' || formData.type === 'Software'}
-                value={formData.reorderLevel || 5} 
-                onChange={e => setFormData({...formData, reorderLevel: Number(e.target.value)})} 
-              />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div className="form-group mb-0">
+                <label className="form-label">Initial Stock Quantity</label>
+                <input 
+                  type="number" 
+                  className="form-input" 
+                  style={{ height: '42px' }} 
+                  value={formData.stock || 0} 
+                  onChange={e => setFormData({...formData, stock: Number(e.target.value)})} 
+                />
+              </div>
+              <div className="form-group mb-0">
+                <label className="form-label">Low Stock Alert Level</label>
+                <input 
+                  type="number" 
+                  className="form-input" 
+                  style={{ height: '42px' }} 
+                  value={formData.reorderLevel || 5} 
+                  onChange={e => setFormData({...formData, reorderLevel: Number(e.target.value)})} 
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="form-group mb-6">
             <label className="form-label">Product Description</label>

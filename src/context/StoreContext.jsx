@@ -3850,7 +3850,7 @@ export default function StoreContextProvider({ children }) {
     setInventory(prevInventory => {
       return prevInventory.map(invItem => {
         const lineMatch = items.find(it => !it.isDiscount && ((it.id && it.id === invItem.id) || (it.name && it.name.toLowerCase() === invItem.name.toLowerCase())));
-        const isTangibleGood = invItem.type !== 'Service' && invItem.type !== 'Consulting' && invItem.type !== 'Cloud Service';
+        const isTangibleGood = invItem.type !== 'Service' && invItem.type !== 'Software' && invItem.type !== 'Software Solution' && invItem.type !== 'Consulting' && invItem.type !== 'Cloud Service';
         if (lineMatch && isTangibleGood) {
           const lineQty = Number(lineMatch.quantity || lineMatch.qty || 1);
           const newStock = Math.max(0, (Number(invItem.stock) || 0) - lineQty);
@@ -3870,7 +3870,7 @@ export default function StoreContextProvider({ children }) {
     setInventory(prevInventory => {
       return prevInventory.map(invItem => {
         const lineMatch = items.find(it => !it.isDiscount && ((it.id && it.id === invItem.id) || (it.name && it.name.toLowerCase() === invItem.name.toLowerCase())));
-        const isTangibleGood = invItem.type !== 'Service' && invItem.type !== 'Consulting' && invItem.type !== 'Cloud Service';
+        const isTangibleGood = invItem.type !== 'Service' && invItem.type !== 'Software' && invItem.type !== 'Software Solution' && invItem.type !== 'Consulting' && invItem.type !== 'Cloud Service';
         if (lineMatch && isTangibleGood) {
           const lineQty = Number(lineMatch.quantity || lineMatch.qty || 1);
           const newStock = (Number(invItem.stock) || 0) + lineQty;
