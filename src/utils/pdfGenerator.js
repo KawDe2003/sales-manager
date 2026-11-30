@@ -375,9 +375,10 @@ export const generateDocumentPDF = (type, documentData, items) => {
     const getItemQty = (item) => Number(item.quantity ?? item.qty ?? 1);
     const getItemChildrenTotal = (item) =>
       Array.isArray(item?.childItems)
-        ? item.childItems.reduce((sum, c) => sum + ((Number(c.price ?? c.unitPrice ?? 0)) * (Number(c.quantity ?? c.qty ?? 1))), 0)
+        ? item.childItems.reduce((sum, c) => sum + (c.isOptional ? 0 : ((Number(c.price ?? c.unitPrice ?? 0)) * (Number(c.quantity ?? c.qty ?? 1)))), 0)
         : 0;
     const getItemTotal = (item) => {
+      if (item.isOptional) return 0;
       if (item.amount !== undefined && item.amount !== null && !isNaN(Number(item.amount))) {
         return Number(item.amount) + getItemChildrenTotal(item);
       }
@@ -486,10 +487,10 @@ export const generateDocumentPDF = (type, documentData, items) => {
 
         tableBody.push([
           String(pIdx + 1),
-          rawName,
+          item.isOptional ? `${rawName} (Optional)` : rawName,
           rawDesc || `${classification} • ${cycle}`,
           String(getItemQty(item)),
-          formatLKR(getItemTotal(item))
+          item.isOptional ? `Optional (${formatLKR(getItemPrice(item) * getItemQty(item))})` : formatLKR(getItemTotal(item))
         ]);
 
         if (Array.isArray(item.childItems) && item.childItems.length > 0) {
@@ -500,10 +501,10 @@ export const generateDocumentPDF = (type, documentData, items) => {
             childRowIndices.add(tableBody.length);
             tableBody.push([
               `${pIdx + 1}.${cIdx + 1}`,
-              `— ${child.name || 'Sub-item'}`,
+              child.isOptional ? `— ${child.name || 'Sub-item'} (Optional)` : `— ${child.name || 'Sub-item'}`,
               child.description || child.desc || '',
               String(cQty),
-              cTotal > 0 ? formatLKR(cTotal) : '0'
+              child.isOptional ? `Optional (${cTotal > 0 ? formatLKR(cTotal) : '0'})` : (cTotal > 0 ? formatLKR(cTotal) : '0')
             ]);
           });
         }

@@ -808,11 +808,11 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
 
   const getItemChildrenTotal = (item) =>
     Array.isArray(item?.childItems)
-      ? item.childItems.reduce((sum, child) => sum + ((Number(child.price) || 0) * (Number(child.quantity) || 1)), 0)
+      ? item.childItems.reduce((sum, child) => sum + (child.isOptional ? 0 : ((Number(child.price) || 0) * (Number(child.quantity) || 1))), 0)
       : 0;
 
   const calculateSubtotal = (items) =>
-    items.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)) + getItemChildrenTotal(item), 0);
+    items.reduce((sum, item) => sum + (item.isOptional ? 0 : (((Number(item.price) || 0) * (Number(item.quantity) || 1)) + getItemChildrenTotal(item))), 0);
   const calculateDiscount = (discount) => Number(discount || 0);
   const calculateTaxAmount = (items, discount, rate) => {
     const sub = calculateSubtotal(items);
@@ -894,6 +894,12 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
   const handleUpdateItemType = (idx, newType) => {
     const newItems = [...formData.items];
     newItems[idx] = { ...newItems[idx], type: newType };
+    setFormData({ ...formData, items: newItems });
+  };
+
+  const handleToggleItemOptional = (idx) => {
+    const newItems = [...formData.items];
+    newItems[idx] = { ...newItems[idx], isOptional: !newItems[idx].isOptional };
     setFormData({ ...formData, items: newItems });
   };
 
@@ -1469,18 +1475,37 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                             </div>
                           </td>
                           <td style={{ padding: '8px 6px', textAlign: 'center' }}>
-                            <CustomSelect
-                              value={it.billingCycle || (it.type === 'Hardware' ? 'One-Time' : 'Annual')}
-                              onChange={(val) => handleUpdateItemBillingCycle(idx, val)}
-                              options={[
-                                { value: 'Annual', label: 'Annual Fee' },
-                                { value: 'One-Time', label: 'One-Time Fee' },
-                                { value: 'Monthly', label: 'Monthly Fee' }
-                              ]}
-                              style={{ width: '125px', minWidth: '110px' }}
-                              triggerStyle={{ height: '28px', fontSize: '0.74rem', padding: '1px 6px' }}
-                              size="sm"
-                            />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                              <CustomSelect
+                                value={it.billingCycle || (it.type === 'Hardware' ? 'One-Time' : 'Annual')}
+                                onChange={(val) => handleUpdateItemBillingCycle(idx, val)}
+                                options={[
+                                  { value: 'Annual', label: 'Annual Fee' },
+                                  { value: 'One-Time', label: 'One-Time Fee' },
+                                  { value: 'Monthly', label: 'Monthly Fee' }
+                                ]}
+                                style={{ width: '125px', minWidth: '110px' }}
+                                triggerStyle={{ height: '28px', fontSize: '0.74rem', padding: '1px 6px' }}
+                                size="sm"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleToggleItemOptional(idx)}
+                                style={{
+                                  fontSize: '0.66rem',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                  cursor: 'pointer',
+                                  border: `1px solid ${it.isOptional ? 'rgba(245, 158, 11, 0.45)' : 'var(--subtle-border)'}`,
+                                  background: it.isOptional ? 'rgba(245, 158, 11, 0.14)' : 'transparent',
+                                  color: it.isOptional ? '#fbbf24' : 'var(--text-muted)'
+                                }}
+                                title="Mark this item as Optional (excluded from required total)"
+                              >
+                                {it.isOptional ? '✓ Optional' : 'Required'}
+                              </button>
+                            </div>
                           </td>
                           <td style={{ padding: '8px 6px', textAlign: 'center' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
@@ -1512,8 +1537,11 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                               onChange={(e) => handleUpdateItemPrice(idx, e.target.value)} 
                             />
                           </td>
-                          <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: it.isOptional ? '#fbbf24' : 'var(--text-primary)', whiteSpace: 'nowrap', fontStyle: it.isOptional ? 'italic' : 'normal' }}>
                             {((Number(it.price) || 0) * (Number(it.quantity) || 1) + getItemChildrenTotal(it)).toLocaleString()}
+                            {it.isOptional && (
+                              <div style={{ fontSize: '0.62rem', fontWeight: 700, color: '#fbbf24' }}>Optional</div>
+                            )}
                           </td>
                           <td style={{ padding: '8px 8px', textAlign: 'right' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -1586,9 +1614,23 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                                 </div>
                               </td>
                               <td style={{ padding: '6px', textAlign: 'center' }}>
-                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                                  Sub-item
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateChildItem(idx, cIdx, { isOptional: !child.isOptional })}
+                                  style={{
+                                    fontSize: '0.66rem',
+                                    fontWeight: 700,
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    cursor: 'pointer',
+                                    border: `1px solid ${child.isOptional ? 'rgba(245, 158, 11, 0.45)' : 'var(--subtle-border)'}`,
+                                    background: child.isOptional ? 'rgba(245, 158, 11, 0.14)' : 'transparent',
+                                    color: child.isOptional ? '#fbbf24' : 'var(--text-muted)'
+                                  }}
+                                  title="Toggle Optional sub-item (excluded from required total)"
+                                >
+                                  {child.isOptional ? '✓ Optional' : 'Sub-item'}
+                                </button>
                               </td>
                               <td style={{ padding: '6px', textAlign: 'center' }}>
                                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
@@ -1620,8 +1662,11 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                                   onChange={(e) => handleUpdateChildItem(idx, cIdx, { price: Number(e.target.value) })}
                                 />
                               </td>
-                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, fontStyle: 'italic', fontSize: '0.76rem', color: childTotal > 0 ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, fontStyle: 'italic', fontSize: '0.76rem', color: child.isOptional ? '#fbbf24' : (childTotal > 0 ? 'var(--text-primary)' : 'var(--text-muted)'), whiteSpace: 'nowrap' }}>
                                 {childTotal.toLocaleString()}
+                                {child.isOptional && (
+                                  <div style={{ fontSize: '0.6rem', fontWeight: 700, color: '#fbbf24' }}>Optional</div>
+                                )}
                               </td>
                               <td style={{ padding: '6px 8px', textAlign: 'right' }}>
                                 <button

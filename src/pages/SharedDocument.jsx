@@ -515,8 +515,9 @@ const SharedDocument = () => {
   const discountAmount = discountItem ? Math.abs(getItemPrice(discountItem)) : 0;
 
   const calculatedItemsTotal = standardItems.reduce((sum, item) => {
+    if (item.isOptional) return sum;
     const childSum = Array.isArray(item.childItems)
-      ? item.childItems.reduce((cAcc, c) => cAcc + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0)
+      ? item.childItems.reduce((cAcc, c) => cAcc + (c.isOptional ? 0 : ((Number(c.price) || 0) * (Number(c.quantity) || 1))), 0)
       : 0;
     return sum + (getItemPrice(item) * getItemQty(item)) + childSum;
   }, 0);
@@ -960,8 +961,15 @@ const SharedDocument = () => {
                       padding: '16px 0', 
                       borderBottom: (idx === standardItems.length - 1 && discountAmount === 0 && !(item.childItems && item.childItems.length > 0)) ? 'none' : '1px solid rgba(255,255,255,0.06)' 
                     }}>
-                      <div style={{ flex: 1, color: '#ffffff', fontWeight: 750, fontSize: '0.92rem', paddingRight: '12px' }}>
-                        <div><span style={{ color: '#94a3b8', marginRight: '8px', fontWeight: 800 }}>{idx + 1}</span>{name}</div>
+                      <div style={{ flex: 1, color: item.isOptional ? '#cbd5e1' : '#ffffff', fontWeight: 750, fontSize: '0.92rem', paddingRight: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span><span style={{ color: '#94a3b8', marginRight: '8px', fontWeight: 800 }}>{idx + 1}</span>{name}</span>
+                          {item.isOptional && (
+                            <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '2px 7px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                              OPTIONAL
+                            </span>
+                          )}
+                        </div>
                         {(item.description || item.desc) && (
                           <div style={{ fontSize: '0.78rem', fontWeight: 500, color: '#94a3b8', marginTop: '3px', paddingLeft: '18px' }}>
                             {item.description || item.desc}
@@ -1008,8 +1016,8 @@ const SharedDocument = () => {
                       <div style={{ width: '115px', textAlign: 'right', color: '#cbd5e1', fontWeight: 600, fontSize: '0.95rem' }}>
                         {p.toLocaleString()}
                       </div>
-                      <div style={{ width: '135px', textAlign: 'right', color: '#ffffff', fontWeight: 900, fontSize: '1.1rem' }}>
-                        {((p * q) + (Array.isArray(item.childItems) ? item.childItems.reduce((s, c) => s + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0) : 0)).toLocaleString()}
+                      <div style={{ width: '135px', textAlign: 'right', color: item.isOptional ? '#fbbf24' : '#ffffff', fontWeight: item.isOptional ? 700 : 900, fontStyle: item.isOptional ? 'italic' : 'normal', fontSize: '1.1rem' }}>
+                        {((p * q) + (Array.isArray(item.childItems) ? item.childItems.reduce((s, c) => s + (c.isOptional ? 0 : ((Number(c.price) || 0) * (Number(c.quantity) || 1))), 0) : 0)).toLocaleString()}
                       </div>
                     </div>
                     {Array.isArray(item.childItems) && item.childItems.map((child, cIdx) => {
@@ -1025,14 +1033,23 @@ const SharedDocument = () => {
                           background: 'rgba(255,255,255,0.02)'
                         }}>
                           <div style={{ flex: 1, color: '#cbd5e1', fontWeight: 600, fontSize: '0.82rem', paddingRight: '12px' }}>
-                            <div><span style={{ color: '#94a3b8', marginRight: '8px' }}>{idx + 1}.{cIdx + 1}</span>— {child.name || 'Sub-item'}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <span><span style={{ color: '#94a3b8', marginRight: '8px' }}>{idx + 1}.{cIdx + 1}</span>— {child.name || 'Sub-item'}</span>
+                              {child.isOptional && (
+                                <span style={{ fontSize: '0.62rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                                  OPTIONAL
+                                </span>
+                              )}
+                            </div>
                             {(child.description || child.desc) && (
                               <div style={{ fontSize: '0.75rem', fontWeight: 400, color: '#94a3b8', marginTop: '2px', paddingLeft: '28px' }}>
                                 {child.description || child.desc}
                               </div>
                             )}
                           </div>
-                          <div style={{ width: '105px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>Sub-item</div>
+                          <div style={{ width: '105px', textAlign: 'center', fontSize: '0.72rem', color: child.isOptional ? '#fbbf24' : '#94a3b8' }}>
+                            {child.isOptional ? 'Optional' : 'Sub-item'}
+                          </div>
                           <div style={{ width: '110px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>
                             {cp > 0 ? (isOneTime ? 'One-Time' : cycle) : 'Included'}
                           </div>
@@ -1040,7 +1057,7 @@ const SharedDocument = () => {
                           <div style={{ width: '115px', textAlign: 'right', color: '#94a3b8', fontWeight: 600, fontSize: '0.85rem', fontStyle: 'italic' }}>
                             {cp.toLocaleString()}
                           </div>
-                          <div style={{ width: '135px', textAlign: 'right', color: cp > 0 ? '#ffffff' : '#94a3b8', fontWeight: 600, fontStyle: 'italic', fontSize: '0.9rem' }}>
+                          <div style={{ width: '135px', textAlign: 'right', color: child.isOptional ? '#fbbf24' : (cp > 0 ? '#ffffff' : '#94a3b8'), fontWeight: 600, fontStyle: 'italic', fontSize: '0.9rem' }}>
                             {cTotal.toLocaleString()}
                           </div>
                         </div>
@@ -1092,25 +1109,48 @@ const SharedDocument = () => {
                 const cycle = getItemBillingCycle(item);
                 const isOneTime = cycle === 'One-Time';
                 const itemType = getItemClassification(item);
+                const childrenSum = Array.isArray(item.childItems)
+                  ? item.childItems.reduce((s, c) => s + (c.isOptional ? 0 : ((Number(c.price) || 0) * (Number(c.quantity) || 1))), 0)
+                  : 0;
+                const parentTotal = (p * q) + childrenSum;
                 return (
                   <div key={idx} style={{ 
                     padding: '14px 0', 
                     borderBottom: (idx === standardItems.length - 1 && discountAmount === 0) ? 'none' : '1px solid rgba(255,255,255,0.08)' 
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
-                      <div style={{ 
-                        color: '#ffffff', 
-                        fontWeight: 750, 
-                        fontSize: '0.92rem', 
-                        textTransform: 'uppercase', 
-                        letterSpacing: '0.01em',
-                        lineHeight: 1.35,
-                        wordBreak: 'break-word',
-                        flex: 1
-                      }}>
-                        {name}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                        <div style={{ 
+                          color: item.isOptional ? '#cbd5e1' : '#ffffff', 
+                          fontWeight: 750, 
+                          fontSize: '0.92rem', 
+                          letterSpacing: '0.01em',
+                          lineHeight: 1.35,
+                          wordBreak: 'break-word'
+                        }}>
+                          <span style={{ color: '#94a3b8', marginRight: '6px', fontWeight: 800 }}>{idx + 1}.</span>
+                          {name}
+                        </div>
+                        {(item.description || item.desc) && (
+                          <div style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '3px', lineHeight: 1.4 }}>
+                            {item.description || item.desc}
+                          </div>
+                        )}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                        {item.isOptional && (
+                          <span style={{
+                            fontSize: '0.62rem',
+                            fontWeight: 800,
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            background: 'rgba(245, 158, 11, 0.16)',
+                            color: '#fbbf24',
+                            border: '1px solid rgba(245, 158, 11, 0.35)'
+                          }}>
+                            OPTIONAL
+                          </span>
+                        )}
                         <span style={{
                           fontSize: '0.65rem',
                           fontWeight: 700,
@@ -1147,13 +1187,49 @@ const SharedDocument = () => {
                       <div style={{ color: '#94a3b8', fontSize: '0.82rem', fontWeight: 600 }}>
                         <span style={{ color: '#64748b' }}>Qty: </span>
                         <span style={{ color: '#ffffff', fontWeight: 800 }}>{q}</span>
-                        <span style={{ color: '#64748b', margin: '0 4px' }}>×</span>
-                        <span style={{ color: '#cbd5e1' }}>LKR {p.toLocaleString()}</span>
+                        {p > 0 && (
+                          <>
+                            <span style={{ color: '#64748b', margin: '0 4px' }}>×</span>
+                            <span style={{ color: '#cbd5e1' }}>LKR {p.toLocaleString()}</span>
+                          </>
+                        )}
                       </div>
-                      <div style={{ color: '#ffffff', fontWeight: 900, fontSize: '1.05rem', fontFamily: 'monospace' }}>
-                        LKR {(p * q).toLocaleString()}
+                      <div style={{ color: item.isOptional ? '#fbbf24' : '#ffffff', fontWeight: 900, fontStyle: item.isOptional ? 'italic' : 'normal', fontSize: '1.05rem', fontFamily: 'monospace' }}>
+                        LKR {parentTotal.toLocaleString()}
                       </div>
                     </div>
+
+                    {Array.isArray(item.childItems) && item.childItems.length > 0 && (
+                      <div style={{ marginTop: '10px', paddingLeft: '12px', borderLeft: '2px solid rgba(99, 102, 241, 0.3)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {item.childItems.map((child, cIdx) => {
+                          const cp = Number(child.price) || 0;
+                          const cq = Number(child.quantity) || 1;
+                          const cTotal = cp * cq;
+                          return (
+                            <div key={child.id || `${idx}-${cIdx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', paddingTop: cIdx > 0 ? '6px' : 0, borderTop: cIdx > 0 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ color: '#cbd5e1', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                  <span><span style={{ color: '#94a3b8', marginRight: '4px' }}>{idx + 1}.{cIdx + 1}</span>— {child.name || 'Sub-item'}</span>
+                                  {child.isOptional && (
+                                    <span style={{ fontSize: '0.58rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.16)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                                      OPTIONAL
+                                    </span>
+                                  )}
+                                </div>
+                                {(child.description || child.desc) && (
+                                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                                    {child.description || child.desc}
+                                  </div>
+                                )}
+                              </div>
+                              <div style={{ textAlign: 'right', flexShrink: 0, fontFamily: 'monospace', fontStyle: 'italic', fontSize: '0.82rem', fontWeight: 700, color: child.isOptional ? '#fbbf24' : (cTotal > 0 ? '#e2e8f0' : '#94a3b8') }}>
+                                LKR {cTotal.toLocaleString()}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
