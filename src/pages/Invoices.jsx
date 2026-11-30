@@ -699,25 +699,27 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
                 </>
               )}
             </div>
-            <div style={{ 
-              fontSize: '0.74rem', 
-              color: displayAddress ? 'var(--text-primary)' : 'var(--text-muted)', 
-              marginTop: '5px', 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '6px',
-              background: displayAddress ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              border: `1px solid ${displayAddress ? 'rgba(99, 102, 241, 0.2)' : 'rgba(255, 255, 255, 0.05)'}`,
-              width: 'fit-content',
-              maxWidth: '100%'
-            }}>
-              <MapPin size={11} className={displayAddress ? "text-accent" : "text-muted"} style={{ flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '340px', fontWeight: displayAddress ? 600 : 400 }} title={displayAddress || 'Address: None recorded'}>
-                {displayAddress ? `Address: ${displayAddress}` : 'Address: None recorded'}
-              </span>
-            </div>
+            {displayAddress && (
+              <div style={{ 
+                fontSize: '0.74rem', 
+                color: 'var(--text-primary)', 
+                marginTop: '5px', 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '6px',
+                background: 'rgba(99, 102, 241, 0.08)',
+                padding: '2px 8px',
+                borderRadius: '6px',
+                border: '1px solid rgba(99, 102, 241, 0.2)',
+                width: 'fit-content',
+                maxWidth: '100%'
+              }}>
+                <MapPin size={11} className="text-accent" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '340px', fontWeight: 600 }} title={displayAddress}>
+                  {displayAddress}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1439,18 +1441,22 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
                   LKR {calculateSubtotal(formData.items).toLocaleString()}
                 </div>
               </div>
-              <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Discount</div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: calculateDiscount(formData.discount) > 0 ? '#f59e0b' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                  - LKR {calculateDiscount(formData.discount).toLocaleString()}
+              {calculateDiscount(formData.discount) > 0 && (
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Discount</div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f59e0b', whiteSpace: 'nowrap' }}>
+                    - LKR {calculateDiscount(formData.discount).toLocaleString()}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Tax / VAT ({taxRate}%)</div>
-                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: calculateTaxAmount(formData.items, formData.discount, taxRate) > 0 ? 'var(--accent-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                  + LKR {calculateTaxAmount(formData.items, formData.discount, taxRate).toLocaleString()}
+              )}
+              {(calculateTaxAmount(formData.items, formData.discount, taxRate) > 0 || Number(taxRate) > 0) && (
+                <div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Tax / VAT ({taxRate}%)</div>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--accent-primary)', whiteSpace: 'nowrap' }}>
+                    + LKR {calculateTaxAmount(formData.items, formData.discount, taxRate).toLocaleString()}
+                  </div>
                 </div>
-              </div>
+              )}
               <div>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Audited Net</div>
                 <div style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--success)', whiteSpace: 'nowrap', fontFamily: 'var(--font-display)' }}>

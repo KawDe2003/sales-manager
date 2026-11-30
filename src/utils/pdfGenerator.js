@@ -412,9 +412,13 @@ export const generateDocumentPDF = (type, documentData, items) => {
       refVal: isInvoice && quoteRef ? `Converted from Quote: #${quoteRef.replace(/^#/, '')}` : (quoteRef ? `Ref: #${quoteRef.replace(/^#/, '')}` : '')
     });
     const recipientAddress = documentData?.billingAddress || documentData?.address || documentData?.prospectAddress;
+    const recipientEmail = documentData?.customerEmail || documentData?.prospectEmail || documentData?.email || '';
+    const recipientTaxId = documentData?.customerTaxId || documentData?.vatNumber || documentData?.taxId || '';
+    const recipientPhone = documentData?.prospectPhone || documentData?.customerPhone || documentData?.phone || '';
+    const extraLineCount = [recipientAddress, (documentData?.contactPerson || recipientPhone), (recipientEmail || recipientTaxId)].filter(Boolean).length;
     const billToY = headerEndY + 6;
-    const billToBoxHeight = recipientAddress ? 28 : 23;
-    const tableStartY = billToY + (recipientAddress ? 34 : 29);
+    const billToBoxHeight = 16 + (extraLineCount * 4.5);
+    const tableStartY = billToY + billToBoxHeight + 6;
 
     // PAID Watermark for Invoices marked as Paid
     if (isInvoice && documentData?.status === 'Paid') {
@@ -455,7 +459,6 @@ export const generateDocumentPDF = (type, documentData, items) => {
     if (documentData?.contactPerson) {
       recipientDetails.push(`Attn: ${documentData.contactPerson}`);
     }
-    const recipientPhone = documentData?.prospectPhone || documentData?.customerPhone || documentData?.phone;
     if (recipientPhone) {
       recipientDetails.push(`Tel: ${recipientPhone}`);
     }
@@ -464,6 +467,20 @@ export const generateDocumentPDF = (type, documentData, items) => {
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 116, 139);
       doc.text(recipientDetails.join('  •  '), 18, nextBillToY);
+      nextBillToY += 4.5;
+    }
+    const secondaryDetails = [];
+    if (recipientEmail) {
+      secondaryDetails.push(`Email: ${recipientEmail}`);
+    }
+    if (recipientTaxId) {
+      secondaryDetails.push(`VAT/Reg #: ${recipientTaxId}`);
+    }
+    if (secondaryDetails.length > 0) {
+      doc.setFontSize(7.8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(secondaryDetails.join('  •  '), 18, nextBillToY);
     }
 
     // ── Line Items Table ──────────────────────────────────────────────────────
@@ -581,27 +598,34 @@ export const generateDocumentPDF = (type, documentData, items) => {
     // ── Totals ────────────────────────────────────────────────────────────────
     let finalY = (doc.lastAutoTable?.finalY || 120) + 8;
 
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 116, 139);
-    doc.text('Subtotal:', pageWidth - 65, finalY + 4, { align: 'right' });
-    doc.text(formatLKR(subTotal), pageWidth - 14, finalY + 4, { align: 'right' });
-
-    if (!isInvoice || discountAmount > 0) {
+    if (discountAmount > 0 || taxAmount > 0) {
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text('Subtotal:', pageWidth - 65, finalY + 4, { align: 'right' });
+      doc.text(formatLKR(subTotal), pageWidth - 14, finalY + 4, { align: 'right' });
       finalY += 6;
-      doc.setTextColor(discountAmount > 0 ? 220 : 100, discountAmount > 0 ? 38 : 116, discountAmount > 0 ? 38 : 139);
-      doc.text('Discount:', pageWidth - 65, finalY + 4, { align: 'right' });
-      doc.text(discountAmount > 0 ? `- ${formatLKR(discountAmount)}` : formatLKR(0), pageWidth - 14, finalY + 4, { align: 'right' });
     }
 
-    if (!isInvoice || taxAmount > 0) {
+    if (discountAmount > 0) {
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(220, 38, 38);
+      doc.text('Discount:', pageWidth - 65, finalY + 4, { align: 'right' });
+      doc.text(`- ${formatLKR(discountAmount)}`, pageWidth - 14, finalY + 4, { align: 'right' });
       finalY += 6;
+    }
+
+    if (taxAmount > 0) {
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 116, 139);
       doc.text(`Tax / VAT${taxRate > 0 ? ` (${taxRate}%)` : ''}:`, pageWidth - 65, finalY + 4, { align: 'right' });
       doc.text(formatLKR(taxAmount), pageWidth - 14, finalY + 4, { align: 'right' });
+      finalY += 6;
     }
 
-    finalY += 7;
+    finalY += 2;
     doc.setFontSize(10.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);

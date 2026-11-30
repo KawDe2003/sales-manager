@@ -872,9 +872,29 @@ const SharedDocument = () => {
               <div style={{ fontWeight: 900, color: '#0f172a', fontSize: '1.2rem', marginBottom: '4px', letterSpacing: '-0.02em' }}>
                 {customerName}
               </div>
-              <div style={{ color: '#475569', fontSize: '0.88rem', fontWeight: 500, display: 'flex', alignItems: 'flex-start', gap: '6px', lineHeight: 1.4 }}>
-                <span>{recipientAddress || 'Client address on file / Available upon request'}</span>
-              </div>
+              {docData.contactPerson && (
+                <div style={{ color: '#334155', fontSize: '0.84rem', fontWeight: 700, marginBottom: '2px' }}>
+                  Attn: {docData.contactPerson}
+                </div>
+              )}
+              {recipientAddress && (
+                <div style={{ color: '#475569', fontSize: '0.88rem', fontWeight: 500, display: 'flex', alignItems: 'flex-start', gap: '6px', lineHeight: 1.4 }}>
+                  <span>{recipientAddress}</span>
+                </div>
+              )}
+              {(docData.prospectPhone || docData.customerPhone || docData.phone || docData.customerEmail || docData.prospectEmail || docData.email || docData.customerTaxId) && (
+                <div style={{ color: '#64748b', fontSize: '0.8rem', fontWeight: 500, marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  {(docData.prospectPhone || docData.customerPhone || docData.phone) && (
+                    <span>Tel: {docData.prospectPhone || docData.customerPhone || docData.phone}</span>
+                  )}
+                  {(docData.customerEmail || docData.prospectEmail || docData.email) && (
+                    <span>Email: {docData.customerEmail || docData.prospectEmail || docData.email}</span>
+                  )}
+                  {docData.customerTaxId && (
+                    <span>VAT/Reg #: {docData.customerTaxId}</span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '28px', flexWrap: 'wrap', justifyContent: 'flex-start' }}>

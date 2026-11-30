@@ -405,32 +405,50 @@ const QuoteCard = ({
             <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '1.1rem', marginBottom: '2px', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {quote.prospectName || 'Unnamed Prospect'}
             </div>
-            <div className="flex items-center gap-2" style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+            <div className="flex items-center gap-2 flex-wrap" style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
               <span style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>#{quote.quoteNumber}</span>
-              <span style={{ opacity: 0.3 }}>•</span>
-              <span className="sm-hidden">{quote.prospectPhone || 'No contact'}</span>
+              {quote.contactPerson && (
+                <>
+                  <span style={{ opacity: 0.3 }}>•</span>
+                  <span>Attn: {quote.contactPerson}</span>
+                </>
+              )}
+              {quote.prospectPhone && (
+                <>
+                  <span className="sm-hidden" style={{ opacity: 0.3 }}>•</span>
+                  <span className="sm-hidden">{quote.prospectPhone}</span>
+                </>
+              )}
+              {(quote.customerEmail || quote.prospectEmail || quote.email) && (
+                <>
+                  <span className="sm-hidden" style={{ opacity: 0.3 }}>•</span>
+                  <span className="sm-hidden">{quote.customerEmail || quote.prospectEmail || quote.email}</span>
+                </>
+              )}
               <span className="sm-hidden" style={{ opacity: 0.3 }}>•</span>
               <span className="sm-hidden">{new Date(quote.date).toLocaleDateString()}</span>
             </div>
-            <div style={{ 
-              fontSize: '0.74rem', 
-              color: displayAddress ? 'var(--text-primary)' : 'var(--text-muted)', 
-              marginTop: '5px', 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              gap: '6px',
-              background: displayAddress ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              border: `1px solid ${displayAddress ? 'rgba(99, 102, 241, 0.2)' : 'rgba(255, 255, 255, 0.05)'}`,
-              width: 'fit-content',
-              maxWidth: '100%'
-            }}>
-              <MapPin size={11} className={displayAddress ? "text-accent" : "text-muted"} style={{ flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '340px', fontWeight: displayAddress ? 600 : 400 }} title={displayAddress || 'Address: None recorded'}>
-                {displayAddress ? `Address: ${displayAddress}` : 'Address: None recorded'}
-              </span>
-            </div>
+            {displayAddress && (
+              <div style={{ 
+                fontSize: '0.74rem', 
+                color: 'var(--text-primary)', 
+                marginTop: '5px', 
+                display: 'inline-flex', 
+                alignItems: 'center', 
+                gap: '6px',
+                background: 'rgba(99, 102, 241, 0.08)',
+                padding: '2px 8px',
+                borderRadius: '6px',
+                border: '1px solid rgba(99, 102, 241, 0.2)',
+                width: 'fit-content',
+                maxWidth: '100%'
+              }}>
+                <MapPin size={11} className="text-accent" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '340px', fontWeight: 600 }} title={displayAddress}>
+                  {displayAddress}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -761,7 +779,7 @@ const QuoteCard = ({
 };
 
 const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = [] }) => {
-  const { smsConfig = {}, showNotification, quotes = [] } = useContext(StoreContext) || {};
+  const { smsConfig = {}, showNotification, quotes = [], addCustomer } = useContext(StoreContext) || {};
   const isLocked = Boolean(
     initialData && (
       initialData.status === 'Converted to Invoice' || 
@@ -780,6 +798,8 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
   const prospectNameRef = useRef(null);
   const itemsContainerRef = useRef(null);
 
+  const [saveAsNewClient, setSaveAsNewClient] = useState(false);
+
   const [formData, setFormData] = useState({
     quoteNumber: initialData?.quoteNumber || (() => {
       return getNextSequentialQuoteNumber(quotes, smsConfig).formattedNumber;
@@ -787,7 +807,19 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     date: initialData?.date || new Date().toISOString().split('T')[0],
     customerId: initialData?.customerId || initialData?.customer_id || '',
     prospectName: initialData?.prospectName || '', 
+    contactPerson: initialData?.contactPerson || (() => {
+      const match = customers.find(c => initialData?.customerId && c.id === initialData.customerId);
+      return match?.name || match?.contactPerson || '';
+    })(),
     prospectPhone: initialData?.prospectPhone || '',
+    customerEmail: initialData?.customerEmail || initialData?.prospectEmail || initialData?.email || (() => {
+      const match = customers.find(c => initialData?.customerId && c.id === initialData.customerId);
+      return match?.email || '';
+    })(),
+    customerTaxId: initialData?.customerTaxId || initialData?.vatNumber || initialData?.taxId || (() => {
+      const match = customers.find(c => initialData?.customerId && c.id === initialData.customerId);
+      return match?.vatNumber || match?.taxId || '';
+    })(),
     prospectAddress: initialData?.prospectAddress || initialData?.address || initialData?.prospect_address || (() => {
       const match = customers.find(c => (initialData?.customerId && c.id === initialData.customerId) || (initialData?.prospectName && (c.gymName?.toLowerCase() === initialData.prospectName.toLowerCase() || c.name?.toLowerCase() === initialData.prospectName.toLowerCase())));
       return match?.address || '';
@@ -994,8 +1026,26 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
         finalItems.push({ name: 'Discount', price: -discountVal, quantity: 1, isDiscount: true });
       }
 
+      let resolvedCustomerId = formData.customerId;
+      if (!resolvedCustomerId && saveAsNewClient && addCustomer && formData.prospectName?.trim()) {
+        const createdClient = addCustomer({
+          gymName: formData.prospectName.trim(),
+          name: formData.contactPerson?.trim() || formData.prospectName.trim(),
+          contactPerson: formData.contactPerson?.trim() || '',
+          phone: formData.prospectPhone?.trim() || '',
+          email: formData.customerEmail?.trim() || '',
+          address: (formData.prospectAddress || formData.address || '').trim(),
+          vatNumber: formData.customerTaxId?.trim() || ''
+        });
+        if (createdClient?.id) {
+          resolvedCustomerId = createdClient.id;
+        }
+      }
+
       return {
         ...formData,
+        customerId: resolvedCustomerId,
+        prospectEmail: formData.customerEmail || '',
         ...(overrideStatus ? { status: overrideStatus } : {}),
         items: finalItems,
         subtotal,
@@ -1243,11 +1293,15 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                     onChange={(val) => {
                       const sel = customers.find(c => c.id === val);
                       if (sel) {
+                        setSaveAsNewClient(false);
                         setFormData(prev => ({ 
                           ...prev, 
                           customerId: sel.id,
-                          prospectName: sel.gymName || sel.name || '', 
+                          prospectName: sel.gymName || sel.name || '',
+                          contactPerson: sel.contactPerson || sel.name || '',
                           prospectPhone: sel.phone || '',
+                          customerEmail: sel.email || '',
+                          customerTaxId: sel.vatNumber || sel.taxId || '',
                           prospectAddress: sel.address || '',
                           address: sel.address || ''
                         }));
@@ -1295,7 +1349,23 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                 </div>
                 <div>
                   <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
-                    Prospect Mobile
+                    Contact Person / Attention
+                  </label>
+                  <input 
+                    type="text" 
+                    className="form-input" 
+                    style={{ height: '36px', fontSize: '0.82rem', padding: '4px 10px' }} 
+                    placeholder="e.g. Mr. Kasun Perera" 
+                    value={formData.contactPerson || ''} 
+                    onChange={e => setFormData({...formData, contactPerson: e.target.value})} 
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', alignItems: 'start', marginTop: '10px' }}>
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
+                    Contact Mobile
                   </label>
                   <input 
                     type="tel" 
@@ -1306,22 +1376,61 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                     onChange={e => setFormData({...formData, prospectPhone: e.target.value})} 
                   />
                 </div>
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
+                    Customer Email
+                  </label>
+                  <input 
+                    type="email" 
+                    className="form-input" 
+                    style={{ height: '36px', fontSize: '0.82rem', padding: '4px 10px' }} 
+                    placeholder="client@company.com" 
+                    value={formData.customerEmail || ''} 
+                    onChange={e => setFormData({...formData, customerEmail: e.target.value})} 
+                  />
+                </div>
               </div>
 
-              {/* Client Address */}
-              <div style={{ marginTop: '10px' }}>
-                <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
-                  Client / Billing Address
-                </label>
-                <input 
-                  type="text" 
-                  className="form-input" 
-                  style={{ height: '36px', fontSize: '0.82rem', padding: '4px 10px' }} 
-                  placeholder="e.g. No. 45/A, Galle Road, Colombo 03" 
-                  value={formData.prospectAddress || formData.address || ''} 
-                  onChange={e => setFormData({...formData, prospectAddress: e.target.value, address: e.target.value})} 
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', alignItems: 'start', marginTop: '10px' }}>
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
+                    Billing / Site Address
+                  </label>
+                  <input 
+                    type="text" 
+                    className="form-input" 
+                    style={{ height: '36px', fontSize: '0.82rem', padding: '4px 10px' }} 
+                    placeholder="e.g. No. 45/A, Galle Road, Colombo 03" 
+                    value={formData.prospectAddress || formData.address || ''} 
+                    onChange={e => setFormData({...formData, prospectAddress: e.target.value, address: e.target.value})} 
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
+                    Tax / VAT Reg # (Optional)
+                  </label>
+                  <input 
+                    type="text" 
+                    className="form-input" 
+                    style={{ height: '36px', fontSize: '0.82rem', padding: '4px 10px' }} 
+                    placeholder="Optional VAT / TIN number" 
+                    value={formData.customerTaxId || ''} 
+                    onChange={e => setFormData({...formData, customerTaxId: e.target.value})} 
+                  />
+                </div>
               </div>
+
+              {!formData.customerId && !initialData && (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '10px', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  <input
+                    type="checkbox"
+                    checked={saveAsNewClient}
+                    onChange={(e) => setSaveAsNewClient(e.target.checked)}
+                    style={{ width: '15px', height: '15px', accentColor: 'var(--accent-primary)' }}
+                  />
+                  <span>Save this prospect as a new client in Customers</span>
+                </label>
+              )}
             </div>
 
             {/* Row 3: Add Items from Catalog */}
@@ -1810,18 +1919,22 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                     LKR {currentSubtotal.toLocaleString()}
                   </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Discount</div>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 800, color: currentDiscount > 0 ? '#f59e0b' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                    - LKR {currentDiscount.toLocaleString()}
+                {currentDiscount > 0 && (
+                  <div>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Discount</div>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f59e0b', whiteSpace: 'nowrap' }}>
+                      - LKR {currentDiscount.toLocaleString()}
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Tax / VAT ({taxRate}%)</div>
-                  <div style={{ fontSize: '0.88rem', fontWeight: 800, color: currentTaxAmount > 0 ? 'var(--accent-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                    + LKR {currentTaxAmount.toLocaleString()}
+                )}
+                {(currentTaxAmount > 0 || Number(taxRate) > 0) && (
+                  <div>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Tax / VAT ({taxRate}%)</div>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--accent-primary)', whiteSpace: 'nowrap' }}>
+                      + LKR {currentTaxAmount.toLocaleString()}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div>
                   <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Net Total</div>
                   <div style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--success)', whiteSpace: 'nowrap', fontFamily: 'var(--font-display)' }}>
