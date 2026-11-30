@@ -879,6 +879,12 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     setFormData({ ...formData, items: newItems });
   };
 
+  const handleUpdateItemDescription = (idx, newDescription) => {
+    const newItems = [...formData.items];
+    newItems[idx] = { ...newItems[idx], description: newDescription };
+    setFormData({ ...formData, items: newItems });
+  };
+
   const handleUpdateItemBillingCycle = (idx, newCycle) => {
     const newItems = [...formData.items];
     newItems[idx] = { ...newItems[idx], billingCycle: newCycle };
@@ -920,6 +926,7 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
         {
           id: 'child-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
           name: '',
+          description: '',
           quantity: 1,
           price: 0
         }
@@ -1382,11 +1389,12 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                   <table style={{ width: '100%', minWidth: '580px', fontSize: '0.8rem', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--subtle-border)' }}>
-                        <th style={{ padding: '8px 10px', textAlign: 'left', color: 'var(--text-muted)', fontWeight: 600 }}>Item</th>
+                        <th style={{ padding: '8px 6px 8px 10px', textAlign: 'left', width: '42px', color: 'var(--text-muted)', fontWeight: 600 }}>#</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', color: 'var(--text-muted)', fontWeight: 600 }}>Item &amp; Description</th>
                         <th style={{ padding: '8px 6px', textAlign: 'center', width: '115px', color: 'var(--text-muted)', fontWeight: 600 }}>Fee Type</th>
                         <th style={{ padding: '8px 6px', textAlign: 'center', width: '95px', color: 'var(--text-muted)', fontWeight: 600 }}>Qty</th>
                         <th style={{ padding: '8px 6px', textAlign: 'right', width: '100px', color: 'var(--text-muted)', fontWeight: 600 }}>Price</th>
-                        <th style={{ padding: '8px 10px', textAlign: 'right', width: '110px', color: 'var(--text-muted)', fontWeight: 600 }}>Total</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'right', width: '105px', color: 'var(--text-muted)', fontWeight: 600 }}>Total</th>
                         <th style={{ padding: '8px 8px', width: '84px' }}></th>
                       </tr>
                     </thead>
@@ -1394,57 +1402,70 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                       {formData.items.map((it, idx) => (
                         <React.Fragment key={it.id || idx}>
                         <tr style={{ borderBottom: (it.childItems && it.childItems.length > 0) ? 'none' : '1px solid rgba(255,255,255,0.04)' }}>
+                          <td style={{ padding: '10px 6px 10px 10px', fontWeight: 800, color: 'var(--text-primary)', verticalAlign: 'top' }}>
+                            {idx + 1}
+                          </td>
                           <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              {String(it.id || '').startsWith('custom-') ? (
-                                <>
-                                  <CustomSelect
-                                    value={it.type === 'Hardware' ? 'Hardware' : 'Service'}
-                                    onChange={(val) => handleUpdateItemType(idx, val)}
-                                    options={[
-                                      { value: 'Hardware', label: 'Hardware' },
-                                      { value: 'Service', label: 'Service' }
-                                    ]}
-                                    style={{ width: '98px', minWidth: '92px', flexShrink: 0 }}
-                                    triggerStyle={{
-                                      height: '28px',
-                                      fontSize: '0.72rem',
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                {String(it.id || '').startsWith('custom-') ? (
+                                  <>
+                                    <CustomSelect
+                                      value={it.type === 'Hardware' ? 'Hardware' : 'Service'}
+                                      onChange={(val) => handleUpdateItemType(idx, val)}
+                                      options={[
+                                        { value: 'Hardware', label: 'Hardware' },
+                                        { value: 'Service', label: 'Service' }
+                                      ]}
+                                      style={{ width: '98px', minWidth: '92px', flexShrink: 0 }}
+                                      triggerStyle={{
+                                        height: '28px',
+                                        fontSize: '0.72rem',
+                                        fontWeight: 700,
+                                        padding: '1px 6px',
+                                        color: it.type === 'Hardware' ? '#38bdf8' : '#34d399',
+                                        background: it.type === 'Hardware' ? 'rgba(14, 165, 233, 0.14)' : 'rgba(16, 185, 129, 0.14)',
+                                        borderColor: it.type === 'Hardware' ? 'rgba(14, 165, 233, 0.35)' : 'rgba(16, 185, 129, 0.35)'
+                                      }}
+                                      size="sm"
+                                    />
+                                    <input
+                                      type="text"
+                                      className="form-input"
+                                      style={{ height: '28px', fontSize: '0.8rem', padding: '2px 8px', flex: 1, minWidth: '140px' }}
+                                      value={it.name}
+                                      onChange={e => handleUpdateItemName(idx, e.target.value)}
+                                      placeholder="Item / service title"
+                                    />
+                                  </>
+                                ) : (
+                                  <>
+                                    <span style={{
+                                      fontSize: '0.62rem',
                                       fontWeight: 700,
-                                      padding: '1px 6px',
-                                      color: it.type === 'Hardware' ? '#38bdf8' : '#34d399',
-                                      background: it.type === 'Hardware' ? 'rgba(14, 165, 233, 0.14)' : 'rgba(16, 185, 129, 0.14)',
-                                      borderColor: it.type === 'Hardware' ? 'rgba(14, 165, 233, 0.35)' : 'rgba(16, 185, 129, 0.35)'
-                                    }}
-                                    size="sm"
-                                  />
-                                  <input
-                                    type="text"
-                                    className="form-input"
-                                    style={{ height: '28px', fontSize: '0.8rem', padding: '2px 8px', flex: 1, minWidth: '130px' }}
-                                    value={it.name}
-                                    onChange={e => handleUpdateItemName(idx, e.target.value)}
-                                    placeholder="Item / service description"
-                                  />
-                                </>
-                              ) : (
-                                <>
-                                  <span style={{
-                                    fontSize: '0.62rem',
-                                    fontWeight: 700,
-                                    padding: '1px 5px',
-                                    borderRadius: '4px',
-                                    background: (it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'rgba(14, 165, 233, 0.15)' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'rgba(16, 185, 129, 0.15)' : 'rgba(168, 85, 247, 0.15)',
-                                    color: (it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? '#38bdf8' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? '#34d399' : '#c084fc',
-                                    border: `1px solid ${(it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'rgba(14, 165, 233, 0.3)' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'rgba(16, 185, 129, 0.3)' : 'rgba(168, 85, 247, 0.3)'}`,
-                                    flexShrink: 0
-                                  }}>
-                                    {(it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'Hardware' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'Service' : 'Software'}
-                                  </span>
-                                  <div style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={it.name}>
-                                    {it.name}
-                                  </div>
-                                </>
-                              )}
+                                      padding: '1px 5px',
+                                      borderRadius: '4px',
+                                      background: (it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'rgba(14, 165, 233, 0.15)' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'rgba(16, 185, 129, 0.15)' : 'rgba(168, 85, 247, 0.15)',
+                                      color: (it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? '#38bdf8' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? '#34d399' : '#c084fc',
+                                      border: `1px solid ${(it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'rgba(14, 165, 233, 0.3)' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'rgba(16, 185, 129, 0.3)' : 'rgba(168, 85, 247, 0.3)'}`,
+                                      flexShrink: 0
+                                    }}>
+                                      {(it.type === 'Hardware' || /(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|hardware)/i.test(it.name || '')) ? 'Hardware' : (it.type === 'Service' || /(install|service|training|support|setup)/i.test(it.name || '')) ? 'Service' : 'Software'}
+                                    </span>
+                                    <div style={{ fontWeight: 700 }} title={it.name}>
+                                      {it.name}
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                className="form-input"
+                                style={{ height: '25px', fontSize: '0.73rem', padding: '2px 8px', color: 'var(--text-secondary)', opacity: 0.9 }}
+                                value={it.description ?? it.desc ?? ''}
+                                onChange={e => handleUpdateItemDescription(idx, e.target.value)}
+                                placeholder="Scope / description (optional)..."
+                              />
                             </div>
                           </td>
                           <td style={{ padding: '8px 6px', textAlign: 'center' }}>
@@ -1538,16 +1559,29 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                                 borderBottom: isLastChild ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(255,255,255,0.02)'
                               }}
                             >
-                              <td style={{ padding: '6px 10px 6px 26px', color: 'var(--text-secondary)' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                  <span style={{ color: 'var(--accent-primary)', fontWeight: 700, fontSize: '0.85rem' }}>↳</span>
+                              <td style={{ padding: '8px 6px 8px 10px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', verticalAlign: 'top' }}>
+                                {idx + 1}.{cIdx + 1}
+                              </td>
+                              <td style={{ padding: '6px 10px', color: 'var(--text-secondary)' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <span style={{ color: 'var(--text-muted)', fontWeight: 700, fontSize: '0.8rem' }}>—</span>
+                                    <input
+                                      type="text"
+                                      className="form-input"
+                                      style={{ height: '26px', fontSize: '0.76rem', padding: '2px 8px', flex: 1, minWidth: '160px' }}
+                                      value={child.name}
+                                      onChange={(e) => handleUpdateChildItem(idx, cIdx, { name: e.target.value })}
+                                      placeholder="Sub-item title (e.g. UI/UX Design)"
+                                    />
+                                  </div>
                                   <input
                                     type="text"
                                     className="form-input"
-                                    style={{ height: '26px', fontSize: '0.76rem', padding: '2px 8px', flex: 1, minWidth: '140px' }}
-                                    value={child.name}
-                                    onChange={(e) => handleUpdateChildItem(idx, cIdx, { name: e.target.value })}
-                                    placeholder="Child sub-item / deliverable..."
+                                    style={{ height: '24px', fontSize: '0.71rem', padding: '2px 8px', marginLeft: '16px', color: 'var(--text-muted)' }}
+                                    value={child.description ?? child.desc ?? ''}
+                                    onChange={(e) => handleUpdateChildItem(idx, cIdx, { description: e.target.value })}
+                                    placeholder="Deliverable details (optional)..."
                                   />
                                 </div>
                               </td>
@@ -1586,8 +1620,8 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                                   onChange={(e) => handleUpdateChildItem(idx, cIdx, { price: Number(e.target.value) })}
                                 />
                               </td>
-                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, fontSize: '0.76rem', color: childTotal > 0 ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                                {childTotal > 0 ? childTotal.toLocaleString() : 'Included'}
+                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, fontStyle: 'italic', fontSize: '0.76rem', color: childTotal > 0 ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                {childTotal.toLocaleString()}
                               </td>
                               <td style={{ padding: '6px 8px', textAlign: 'right' }}>
                                 <button

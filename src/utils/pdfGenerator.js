@@ -463,9 +463,11 @@ export const generateDocumentPDF = (type, documentData, items) => {
 
     // ── Line Items Table ──────────────────────────────────────────────────────
     let tableBody = [];
+    const childRowIndices = new Set();
     if (standardItems.length > 0) {
-      standardItems.forEach(item => {
+      standardItems.forEach((item, pIdx) => {
         const rawName = item.name || item.description || 'Item Description';
+        const rawDesc = item.description || item.desc || '';
         const rawType = item.type || item.category || '';
         let classification = rawType;
         if (!classification || classification.toLowerCase() === 'service') {
@@ -483,41 +485,40 @@ export const generateDocumentPDF = (type, documentData, items) => {
         const cycle = isOneTime ? 'One-Time' : (item.billingCycle === 'Monthly' ? 'Monthly' : 'Annual');
 
         tableBody.push([
+          String(pIdx + 1),
           rawName,
-          classification,
-          cycle,
-          formatLKR(getItemPrice(item)),
+          rawDesc || `${classification} • ${cycle}`,
           String(getItemQty(item)),
-          formatLKR(getItemPrice(item) * getItemQty(item))
+          formatLKR(getItemTotal(item))
         ]);
 
         if (Array.isArray(item.childItems) && item.childItems.length > 0) {
-          item.childItems.forEach(child => {
+          item.childItems.forEach((child, cIdx) => {
             const cPrice = Number(child.price ?? child.unitPrice ?? 0);
             const cQty = Number(child.quantity ?? child.qty ?? 1);
             const cTotal = cPrice * cQty;
+            childRowIndices.add(tableBody.length);
             tableBody.push([
-              `   -> ${child.name || 'Sub-item'}`,
-              'Sub-item',
-              cPrice > 0 ? cycle : 'Included',
-              cPrice > 0 ? formatLKR(cPrice) : 'Included',
+              `${pIdx + 1}.${cIdx + 1}`,
+              `— ${child.name || 'Sub-item'}`,
+              child.description || child.desc || '',
               String(cQty),
-              cTotal > 0 ? formatLKR(cTotal) : 'Included'
+              cTotal > 0 ? formatLKR(cTotal) : '0'
             ]);
           });
         }
       });
     } else {
       tableBody = [
-        ['Software License Package & Enterprise Support', 'Package', 'Annual', formatLKR(subTotal), '1', formatLKR(subTotal)]
+        ['1', 'Software License Package & Enterprise Support', 'Package • Annual', '1', formatLKR(subTotal)]
       ];
     }
 
     runAutoTable(doc, {
       startY: tableStartY,
-      head: [['Item Description', 'Classification', 'Fee Type', 'Unit Price', 'Qty', 'Line Total']],
+      head: [['#', 'Item / Deliverable', 'Description', 'Qty', 'Amount']],
       body: tableBody,
-      theme: 'grid',
+      theme: 'plain',
       showHead: 'everyPage',
       headStyles: {
         fillColor: primaryColor,
@@ -527,12 +528,31 @@ export const generateDocumentPDF = (type, documentData, items) => {
         cellPadding: 4
       },
       columnStyles: {
-        2: { halign: 'center' },
-        3: { halign: 'right' },
-        4: { halign: 'center' },
-        5: { halign: 'right', fontStyle: 'bold' }
+        0: { cellWidth: 14, halign: 'left' },
+        1: { cellWidth: 52 },
+        3: { cellWidth: 14, halign: 'center' },
+        4: { cellWidth: 32, halign: 'right' }
       },
-      styles: { fontSize: 8.5, cellPadding: 3.5, textColor: [30, 41, 59] }
+      styles: {
+        fontSize: 8.5,
+        cellPadding: 3.5,
+        textColor: [30, 41, 59],
+        lineColor: [226, 232, 240],
+        lineWidth: { bottom: 0.2 }
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body') {
+          const isChild = childRowIndices.has(data.row.index);
+          if (isChild) {
+            data.cell.styles.textColor = [71, 85, 105];
+            if (data.column.index === 4) {
+              data.cell.styles.fontStyle = 'italic';
+            }
+          } else if (data.column.index === 0 || data.column.index === 1 || data.column.index === 4) {
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      }
     });
 
     // ── Totals ────────────────────────────────────────────────────────────────

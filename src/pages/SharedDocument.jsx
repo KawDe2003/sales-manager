@@ -960,8 +960,13 @@ const SharedDocument = () => {
                       padding: '16px 0', 
                       borderBottom: (idx === standardItems.length - 1 && discountAmount === 0 && !(item.childItems && item.childItems.length > 0)) ? 'none' : '1px solid rgba(255,255,255,0.06)' 
                     }}>
-                      <div style={{ flex: 1, color: '#ffffff', fontWeight: 750, fontSize: '0.92rem', textTransform: 'uppercase', letterSpacing: '0.01em', paddingRight: '12px' }}>
-                        {name}
+                      <div style={{ flex: 1, color: '#ffffff', fontWeight: 750, fontSize: '0.92rem', paddingRight: '12px' }}>
+                        <div><span style={{ color: '#94a3b8', marginRight: '8px', fontWeight: 800 }}>{idx + 1}</span>{name}</div>
+                        {(item.description || item.desc) && (
+                          <div style={{ fontSize: '0.78rem', fontWeight: 500, color: '#94a3b8', marginTop: '3px', paddingLeft: '18px' }}>
+                            {item.description || item.desc}
+                          </div>
+                        )}
                       </div>
                       <div style={{ width: '105px', textAlign: 'center' }}>
                         <span style={{
@@ -1004,7 +1009,7 @@ const SharedDocument = () => {
                         {p.toLocaleString()}
                       </div>
                       <div style={{ width: '135px', textAlign: 'right', color: '#ffffff', fontWeight: 900, fontSize: '1.1rem' }}>
-                        {(p * q).toLocaleString()}
+                        {((p * q) + (Array.isArray(item.childItems) ? item.childItems.reduce((s, c) => s + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0) : 0)).toLocaleString()}
                       </div>
                     </div>
                     {Array.isArray(item.childItems) && item.childItems.map((child, cIdx) => {
@@ -1015,23 +1020,28 @@ const SharedDocument = () => {
                         <div key={child.id || `${idx}-${cIdx}`} style={{
                           display: 'flex',
                           alignItems: 'center',
-                          padding: '10px 0 10px 24px',
+                          padding: '10px 0 10px 18px',
                           borderBottom: '1px solid rgba(255,255,255,0.04)',
                           background: 'rgba(255,255,255,0.02)'
                         }}>
                           <div style={{ flex: 1, color: '#cbd5e1', fontWeight: 600, fontSize: '0.82rem', paddingRight: '12px' }}>
-                            ↳ {child.name || 'Sub-item'}
+                            <div><span style={{ color: '#94a3b8', marginRight: '8px' }}>{idx + 1}.{cIdx + 1}</span>— {child.name || 'Sub-item'}</div>
+                            {(child.description || child.desc) && (
+                              <div style={{ fontSize: '0.75rem', fontWeight: 400, color: '#94a3b8', marginTop: '2px', paddingLeft: '28px' }}>
+                                {child.description || child.desc}
+                              </div>
+                            )}
                           </div>
                           <div style={{ width: '105px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>Sub-item</div>
                           <div style={{ width: '110px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>
                             {cp > 0 ? (isOneTime ? 'One-Time' : cycle) : 'Included'}
                           </div>
                           <div style={{ width: '55px', textAlign: 'center', color: '#cbd5e1', fontWeight: 600, fontSize: '0.85rem' }}>{cq}</div>
-                          <div style={{ width: '115px', textAlign: 'right', color: '#94a3b8', fontWeight: 600, fontSize: '0.85rem' }}>
-                            {cp > 0 ? cp.toLocaleString() : 'Included'}
+                          <div style={{ width: '115px', textAlign: 'right', color: '#94a3b8', fontWeight: 600, fontSize: '0.85rem', fontStyle: 'italic' }}>
+                            {cp.toLocaleString()}
                           </div>
-                          <div style={{ width: '135px', textAlign: 'right', color: cp > 0 ? '#ffffff' : '#94a3b8', fontWeight: 700, fontSize: '0.9rem' }}>
-                            {cTotal > 0 ? cTotal.toLocaleString() : 'Included'}
+                          <div style={{ width: '135px', textAlign: 'right', color: cp > 0 ? '#ffffff' : '#94a3b8', fontWeight: 600, fontStyle: 'italic', fontSize: '0.9rem' }}>
+                            {cTotal.toLocaleString()}
                           </div>
                         </div>
                       );
