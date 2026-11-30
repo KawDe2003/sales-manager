@@ -514,7 +514,12 @@ const SharedDocument = () => {
 
   const discountAmount = discountItem ? Math.abs(getItemPrice(discountItem)) : 0;
 
-  const calculatedItemsTotal = standardItems.reduce((sum, item) => sum + (getItemPrice(item) * getItemQty(item)), 0);
+  const calculatedItemsTotal = standardItems.reduce((sum, item) => {
+    const childSum = Array.isArray(item.childItems)
+      ? item.childItems.reduce((cAcc, c) => cAcc + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0)
+      : 0;
+    return sum + (getItemPrice(item) * getItemQty(item)) + childSum;
+  }, 0);
 
   const subTotal = isPO 
     ? (docData.subtotal != null ? Number(docData.subtotal) : calculatedItemsTotal)
@@ -948,11 +953,12 @@ const SharedDocument = () => {
                   const isOneTime = cycle === 'One-Time';
                   const itemType = getItemClassification(item);
                   return (
-                    <div key={idx} style={{ 
+                    <React.Fragment key={idx}>
+                    <div style={{ 
                       display: 'flex', 
                       alignItems: 'center', 
                       padding: '16px 0', 
-                      borderBottom: (idx === standardItems.length - 1 && discountAmount === 0) ? 'none' : '1px solid rgba(255,255,255,0.06)' 
+                      borderBottom: (idx === standardItems.length - 1 && discountAmount === 0 && !(item.childItems && item.childItems.length > 0)) ? 'none' : '1px solid rgba(255,255,255,0.06)' 
                     }}>
                       <div style={{ flex: 1, color: '#ffffff', fontWeight: 750, fontSize: '0.92rem', textTransform: 'uppercase', letterSpacing: '0.01em', paddingRight: '12px' }}>
                         {name}
@@ -1001,6 +1007,36 @@ const SharedDocument = () => {
                         {(p * q).toLocaleString()}
                       </div>
                     </div>
+                    {Array.isArray(item.childItems) && item.childItems.map((child, cIdx) => {
+                      const cp = Number(child.price) || 0;
+                      const cq = Number(child.quantity) || 1;
+                      const cTotal = cp * cq;
+                      return (
+                        <div key={child.id || `${idx}-${cIdx}`} style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          padding: '10px 0 10px 24px',
+                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          background: 'rgba(255,255,255,0.02)'
+                        }}>
+                          <div style={{ flex: 1, color: '#cbd5e1', fontWeight: 600, fontSize: '0.82rem', paddingRight: '12px' }}>
+                            ↳ {child.name || 'Sub-item'}
+                          </div>
+                          <div style={{ width: '105px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>Sub-item</div>
+                          <div style={{ width: '110px', textAlign: 'center', fontSize: '0.72rem', color: '#94a3b8' }}>
+                            {cp > 0 ? (isOneTime ? 'One-Time' : cycle) : 'Included'}
+                          </div>
+                          <div style={{ width: '55px', textAlign: 'center', color: '#cbd5e1', fontWeight: 600, fontSize: '0.85rem' }}>{cq}</div>
+                          <div style={{ width: '115px', textAlign: 'right', color: '#94a3b8', fontWeight: 600, fontSize: '0.85rem' }}>
+                            {cp > 0 ? cp.toLocaleString() : 'Included'}
+                          </div>
+                          <div style={{ width: '135px', textAlign: 'right', color: cp > 0 ? '#ffffff' : '#94a3b8', fontWeight: 700, fontSize: '0.9rem' }}>
+                            {cTotal > 0 ? cTotal.toLocaleString() : 'Included'}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    </React.Fragment>
                   );
                 })}
 

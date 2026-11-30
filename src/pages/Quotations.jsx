@@ -806,7 +806,13 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
 
   const [selectedInventoryId, setSelectedInventoryId] = useState('');
 
-  const calculateSubtotal = (items) => items.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)), 0);
+  const getItemChildrenTotal = (item) =>
+    Array.isArray(item?.childItems)
+      ? item.childItems.reduce((sum, child) => sum + ((Number(child.price) || 0) * (Number(child.quantity) || 1)), 0)
+      : 0;
+
+  const calculateSubtotal = (items) =>
+    items.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)) + getItemChildrenTotal(item), 0);
   const calculateDiscount = (discount) => Number(discount || 0);
   const calculateTaxAmount = (items, discount, rate) => {
     const sub = calculateSubtotal(items);
@@ -901,6 +907,39 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
   const handleUpdateItemPrice = (idx, newPrice) => {
     const newItems = [...formData.items];
     newItems[idx] = { ...newItems[idx], price: Number(newPrice) };
+    setFormData({ ...formData, items: newItems });
+  };
+
+  const handleAddChildItem = (parentIdx) => {
+    const newItems = [...formData.items];
+    const existingChildren = Array.isArray(newItems[parentIdx]?.childItems) ? newItems[parentIdx].childItems : [];
+    newItems[parentIdx] = {
+      ...newItems[parentIdx],
+      childItems: [
+        ...existingChildren,
+        {
+          id: 'child-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name: '',
+          quantity: 1,
+          price: 0
+        }
+      ]
+    };
+    setFormData({ ...formData, items: newItems });
+  };
+
+  const handleUpdateChildItem = (parentIdx, childIdx, patch) => {
+    const newItems = [...formData.items];
+    const children = Array.isArray(newItems[parentIdx]?.childItems) ? [...newItems[parentIdx].childItems] : [];
+    children[childIdx] = { ...children[childIdx], ...patch };
+    newItems[parentIdx] = { ...newItems[parentIdx], childItems: children };
+    setFormData({ ...formData, items: newItems });
+  };
+
+  const handleRemoveChildItem = (parentIdx, childIdx) => {
+    const newItems = [...formData.items];
+    const children = (newItems[parentIdx]?.childItems || []).filter((_, i) => i !== childIdx);
+    newItems[parentIdx] = { ...newItems[parentIdx], childItems: children };
     setFormData({ ...formData, items: newItems });
   };
 
@@ -1348,12 +1387,13 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                         <th style={{ padding: '8px 6px', textAlign: 'center', width: '95px', color: 'var(--text-muted)', fontWeight: 600 }}>Qty</th>
                         <th style={{ padding: '8px 6px', textAlign: 'right', width: '100px', color: 'var(--text-muted)', fontWeight: 600 }}>Price</th>
                         <th style={{ padding: '8px 10px', textAlign: 'right', width: '110px', color: 'var(--text-muted)', fontWeight: 600 }}>Total</th>
-                        <th style={{ padding: '8px 8px', width: '36px' }}></th>
+                        <th style={{ padding: '8px 8px', width: '84px' }}></th>
                       </tr>
                     </thead>
                     <tbody>
                       {formData.items.map((it, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                        <React.Fragment key={it.id || idx}>
+                        <tr style={{ borderBottom: (it.childItems && it.childItems.length > 0) ? 'none' : '1px solid rgba(255,255,255,0.04)' }}>
                           <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-primary)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               {String(it.id || '').startsWith('custom-') ? (
@@ -1452,19 +1492,117 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                             />
                           </td>
                           <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
-                            {((Number(it.price) || 0) * (Number(it.quantity) || 1)).toLocaleString()}
+                            {((Number(it.price) || 0) * (Number(it.quantity) || 1) + getItemChildrenTotal(it)).toLocaleString()}
                           </td>
                           <td style={{ padding: '8px 8px', textAlign: 'right' }}>
-                            <button 
-                              type="button" 
-                              onClick={() => handleRemoveItem(idx)}
-                              style={{ background: 'none', border: 'none', color: 'var(--danger, #ef4444)', padding: '3px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              title="Remove item"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleAddChildItem(idx)}
+                                style={{
+                                  background: 'rgba(99, 102, 241, 0.14)',
+                                  border: '1px solid rgba(99, 102, 241, 0.3)',
+                                  color: 'var(--accent-primary)',
+                                  padding: '3px 7px',
+                                  borderRadius: '6px',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  whiteSpace: 'nowrap'
+                                }}
+                                title="Add child sub-item"
+                              >
+                                + Sub
+                              </button>
+                              <button 
+                                type="button" 
+                                onClick={() => handleRemoveItem(idx)}
+                                style={{ background: 'none', border: 'none', color: 'var(--danger, #ef4444)', padding: '3px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                title="Remove item"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
+                        {(it.childItems || []).map((child, cIdx) => {
+                          const childQty = Number(child.quantity) || 1;
+                          const childPrice = Number(child.price) || 0;
+                          const childTotal = childPrice * childQty;
+                          const isLastChild = cIdx === (it.childItems.length - 1);
+                          return (
+                            <tr
+                              key={child.id || cIdx}
+                              style={{
+                                background: 'rgba(99, 102, 241, 0.04)',
+                                borderBottom: isLastChild ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(255,255,255,0.02)'
+                              }}
+                            >
+                              <td style={{ padding: '6px 10px 6px 26px', color: 'var(--text-secondary)' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <span style={{ color: 'var(--accent-primary)', fontWeight: 700, fontSize: '0.85rem' }}>↳</span>
+                                  <input
+                                    type="text"
+                                    className="form-input"
+                                    style={{ height: '26px', fontSize: '0.76rem', padding: '2px 8px', flex: 1, minWidth: '140px' }}
+                                    value={child.name}
+                                    onChange={(e) => handleUpdateChildItem(idx, cIdx, { name: e.target.value })}
+                                    placeholder="Child sub-item / deliverable..."
+                                  />
+                                </div>
+                              </td>
+                              <td style={{ padding: '6px', textAlign: 'center' }}>
+                                <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                                  Sub-item
+                                </span>
+                              </td>
+                              <td style={{ padding: '6px', textAlign: 'center' }}>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateChildItem(idx, cIdx, { quantity: Math.max(1, childQty - 1) })}
+                                    style={{ width: '20px', height: '20px', borderRadius: '4px', background: 'rgba(255,255,255,0.06)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                  >
+                                    <Minus size={10} />
+                                  </button>
+                                  <span style={{ minWidth: '20px', textAlign: 'center', fontWeight: 700, fontSize: '0.76rem' }}>
+                                    {childQty}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateChildItem(idx, cIdx, { quantity: childQty + 1 })}
+                                    style={{ width: '20px', height: '20px', borderRadius: '4px', background: 'rgba(255,255,255,0.06)', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                  >
+                                    <Plus size={10} />
+                                  </button>
+                                </div>
+                              </td>
+                              <td style={{ padding: '6px', textAlign: 'right' }}>
+                                <input
+                                  type="number"
+                                  className="form-input"
+                                  style={{ height: '26px', width: '90px', fontSize: '0.76rem', padding: '2px 6px', textAlign: 'right' }}
+                                  value={child.price}
+                                  onChange={(e) => handleUpdateChildItem(idx, cIdx, { price: Number(e.target.value) })}
+                                />
+                              </td>
+                              <td style={{ padding: '6px 10px', textAlign: 'right', fontWeight: 600, fontSize: '0.76rem', color: childTotal > 0 ? 'var(--text-primary)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                {childTotal > 0 ? childTotal.toLocaleString() : 'Included'}
+                              </td>
+                              <td style={{ padding: '6px 8px', textAlign: 'right' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveChildItem(idx, cIdx)}
+                                  style={{ background: 'none', border: 'none', color: 'var(--danger, #ef4444)', padding: '3px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                  title="Remove child item"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>

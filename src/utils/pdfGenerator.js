@@ -373,11 +373,15 @@ export const generateDocumentPDF = (type, documentData, items) => {
     // Support both price/quantity and unitPrice/qty naming
     const getItemPrice = (item) => Number(item.price ?? item.unitPrice ?? 0);
     const getItemQty = (item) => Number(item.quantity ?? item.qty ?? 1);
+    const getItemChildrenTotal = (item) =>
+      Array.isArray(item?.childItems)
+        ? item.childItems.reduce((sum, c) => sum + ((Number(c.price ?? c.unitPrice ?? 0)) * (Number(c.quantity ?? c.qty ?? 1))), 0)
+        : 0;
     const getItemTotal = (item) => {
       if (item.amount !== undefined && item.amount !== null && !isNaN(Number(item.amount))) {
-        return Number(item.amount);
+        return Number(item.amount) + getItemChildrenTotal(item);
       }
-      return getItemPrice(item) * getItemQty(item);
+      return (getItemPrice(item) * getItemQty(item)) + getItemChildrenTotal(item);
     };
 
     const calculatedSubTotal = standardItems.reduce((sum, item) => sum + getItemTotal(item), 0);
@@ -460,7 +464,7 @@ export const generateDocumentPDF = (type, documentData, items) => {
     // ── Line Items Table ──────────────────────────────────────────────────────
     let tableBody = [];
     if (standardItems.length > 0) {
-      tableBody = standardItems.map(item => {
+      standardItems.forEach(item => {
         const rawName = item.name || item.description || 'Item Description';
         const rawType = item.type || item.category || '';
         let classification = rawType;
@@ -478,14 +482,30 @@ export const generateDocumentPDF = (type, documentData, items) => {
         const isOneTime = /(one[- ]?time|perpetual)/i.test(rawName) || item.billingCycle === 'One-Time' || item.billingCycle === 'One-Time / Perpetual' || (!item.billingCycle && classification === 'Hardware');
         const cycle = isOneTime ? 'One-Time' : (item.billingCycle === 'Monthly' ? 'Monthly' : 'Annual');
 
-        return [
+        tableBody.push([
           rawName,
           classification,
           cycle,
           formatLKR(getItemPrice(item)),
           String(getItemQty(item)),
-          formatLKR(getItemTotal(item))
-        ];
+          formatLKR(getItemPrice(item) * getItemQty(item))
+        ]);
+
+        if (Array.isArray(item.childItems) && item.childItems.length > 0) {
+          item.childItems.forEach(child => {
+            const cPrice = Number(child.price ?? child.unitPrice ?? 0);
+            const cQty = Number(child.quantity ?? child.qty ?? 1);
+            const cTotal = cPrice * cQty;
+            tableBody.push([
+              `   -> ${child.name || 'Sub-item'}`,
+              'Sub-item',
+              cPrice > 0 ? cycle : 'Included',
+              cPrice > 0 ? formatLKR(cPrice) : 'Included',
+              String(cQty),
+              cTotal > 0 ? formatLKR(cTotal) : 'Included'
+            ]);
+          });
+        }
       });
     } else {
       tableBody = [
