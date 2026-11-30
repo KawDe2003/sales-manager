@@ -508,23 +508,27 @@ export const generateDocumentPDF = (type, documentData, items) => {
 
         const unitPrice = getItemPrice(item);
         const lineTotalVal = getItemTotal(item);
+        const hasChildren = Array.isArray(item.childItems) && item.childItems.length > 0;
         const unitPriceDisplay = item.isOptional && unitPrice === 0
           ? 'Optional'
-          : formatLKR(unitPrice);
+          : (hasChildren && unitPrice === 0 ? '—' : formatLKR(unitPrice));
         const lineTotalDisplay = item.isOptional
-          ? (unitPrice * getItemQty(item) > 0 ? `Optional (${formatLKR(unitPrice * getItemQty(item))})` : 'Optional')
+          ? (unitPrice * getItemQty(item) > 0 ? `${formatLKR(unitPrice * getItemQty(item))}\n(Optional)` : 'Optional')
           : formatLKR(lineTotalVal);
+        const displayName = item.isOptional && !/\(optional\)/i.test(rawName)
+          ? `${rawName} (Optional)`
+          : rawName;
 
         tableBody.push([
           String(pIdx + 1),
-          item.isOptional ? `${rawName} (Optional)` : rawName,
+          displayName,
           rawDesc || `${classification} • ${cycle}`,
           unitPriceDisplay,
           String(getItemQty(item)),
           lineTotalDisplay
         ]);
 
-        if (Array.isArray(item.childItems) && item.childItems.length > 0) {
+        if (hasChildren) {
           item.childItems.forEach((child, cIdx) => {
             const cPrice = Number(child.price ?? child.unitPrice ?? 0);
             const cQty = Number(child.quantity ?? child.qty ?? 1);
@@ -533,12 +537,16 @@ export const generateDocumentPDF = (type, documentData, items) => {
               ? 'Optional'
               : (cPrice > 0 ? formatLKR(cPrice) : '0');
             const cTotalDisplay = child.isOptional
-              ? (cTotal > 0 ? `Optional (${formatLKR(cTotal)})` : 'Optional')
+              ? (cTotal > 0 ? `${formatLKR(cTotal)}\n(Optional)` : 'Optional')
               : (cTotal > 0 ? formatLKR(cTotal) : '0');
+            const cNameRaw = child.name || 'Sub-item';
+            const cNameDisplay = child.isOptional && !/\(optional\)/i.test(cNameRaw)
+              ? `— ${cNameRaw} (Optional)`
+              : `— ${cNameRaw}`;
             childRowIndices.add(tableBody.length);
             tableBody.push([
               `${pIdx + 1}.${cIdx + 1}`,
-              child.isOptional ? `— ${child.name || 'Sub-item'} (Optional)` : `— ${child.name || 'Sub-item'}`,
+              cNameDisplay,
               child.description || child.desc || '',
               cUnitDisplay,
               String(cQty),
@@ -567,11 +575,11 @@ export const generateDocumentPDF = (type, documentData, items) => {
         cellPadding: 4
       },
       columnStyles: {
-        0: { cellWidth: 12, halign: 'left' },
-        1: { cellWidth: 44 },
-        3: { cellWidth: 28, halign: 'right' },
-        4: { cellWidth: 12, halign: 'center' },
-        5: { cellWidth: 30, halign: 'right' }
+        0: { cellWidth: 11, halign: 'left' },
+        1: { cellWidth: 42 },
+        3: { cellWidth: 27, halign: 'right' },
+        4: { cellWidth: 15, halign: 'center' },
+        5: { cellWidth: 33, halign: 'right' }
       },
       styles: {
         fontSize: 8.5,
