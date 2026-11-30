@@ -52,10 +52,13 @@ export const formatDatePretty = (d) => {
 };
 
 // Helper: Apply Professional Header & Repeating Page Footers (Zero Overlap Guaranteed)
-export const applyPageHeaderFooter = (doc, { title, subtitle, docNumber, pageCount, companyConfig = {}, primaryColor = [16, 185, 129] }) => {
+export const applyPageHeaderFooter = (doc, { title, subtitle, docNumber, pageCount, companyConfig = {}, primaryColor = [16, 185, 129], footerDateLabel = 'Audit Generated' }) => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const totalPages = doc.internal.getNumberOfPages();
+  const rawCompany = companyConfig.companyName || companyConfig.dashboardName || 'Seynex Technology';
+  const footerCompany = rawCompany.replace(/GymSales\s*(Pro)?/gi, 'Seynex Technology').trim();
+  const generatedDate = formatDatePretty(new Date());
 
   for (let i = 1; i <= totalPages; i++) {
     doc.setPage(i);
@@ -69,11 +72,8 @@ export const applyPageHeaderFooter = (doc, { title, subtitle, docNumber, pageCou
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(148, 163, 184);
     
-    const rawCompany = companyConfig.companyName || companyConfig.dashboardName || 'Seynex Technology';
-    const footerCompany = rawCompany.replace(/GymSales\s*(Pro)?/gi, 'Seynex Technology').trim();
-    
-    // Left: Company & Audit generation date (no center collision)
-    doc.text(`${footerCompany} • Audit Generated: ${formatDatePretty(new Date())}`, 14, pageHeight - 8);
+    // Left: Company & generation date (no center collision)
+    doc.text(`${footerCompany} • ${footerDateLabel}: ${generatedDate}`, 14, pageHeight - 8);
     // Right: Page counter cleanly right-aligned at margin
     doc.text(`Page ${i} of ${totalPages}`, pageWidth - 14, pageHeight - 8, { align: 'right' });
   }
@@ -390,7 +390,11 @@ export const generateDocumentPDF = (type, documentData, items) => {
       ? calculatedSubTotal
       : (Number(documentData?.amount || 0) + discountAmount);
 
-    const totalAmount = subTotal - discountAmount;
+    const taxRate = Number(documentData?.taxRate ?? 0);
+    const explicitTax = Number(documentData?.taxAmount ?? documentData?.tax ?? 0);
+    const taxableBase = Math.max(0, subTotal - discountAmount);
+    const taxAmount = explicitTax > 0 ? explicitTax : (taxRate > 0 ? Math.round(taxableBase * (taxRate / 100)) : 0);
+    const totalAmount = Math.max(0, taxableBase + taxAmount);
 
     // ── Standard Company Header (Zero Overlap Guaranteed) ───────────────────────
     const headerEndY = renderCompanyHeader(doc, {
@@ -432,7 +436,7 @@ export const generateDocumentPDF = (type, documentData, items) => {
     doc.setFontSize(7.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(100, 116, 139);
-    doc.text('BILL TO / RECIPIENT:', 18, billToY + 5.5);
+    doc.text(isInvoice ? 'BILL TO / RECIPIENT:' : 'PREPARED FOR:', 18, billToY + 5.5);
     doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
     doc.text(targetName, 18, billToY + 11.5);
@@ -485,12 +489,22 @@ export const generateDocumentPDF = (type, documentData, items) => {
         const isOneTime = /(one[- ]?time|perpetual)/i.test(rawName) || item.billingCycle === 'One-Time' || item.billingCycle === 'One-Time / Perpetual' || (!item.billingCycle && classification === 'Hardware');
         const cycle = isOneTime ? 'One-Time' : (item.billingCycle === 'Monthly' ? 'Monthly' : 'Annual');
 
+        const unitPrice = getItemPrice(item);
+        const lineTotalVal = getItemTotal(item);
+        const unitPriceDisplay = item.isOptional && unitPrice === 0
+          ? 'Optional'
+          : formatLKR(unitPrice);
+        const lineTotalDisplay = item.isOptional
+          ? (unitPrice * getItemQty(item) > 0 ? `Optional (${formatLKR(unitPrice * getItemQty(item))})` : 'Optional')
+          : formatLKR(lineTotalVal);
+
         tableBody.push([
           String(pIdx + 1),
           item.isOptional ? `${rawName} (Optional)` : rawName,
           rawDesc || `${classification} • ${cycle}`,
+          unitPriceDisplay,
           String(getItemQty(item)),
-          item.isOptional ? `Optional (${formatLKR(getItemPrice(item) * getItemQty(item))})` : formatLKR(getItemTotal(item))
+          lineTotalDisplay
         ]);
 
         if (Array.isArray(item.childItems) && item.childItems.length > 0) {
@@ -498,26 +512,33 @@ export const generateDocumentPDF = (type, documentData, items) => {
             const cPrice = Number(child.price ?? child.unitPrice ?? 0);
             const cQty = Number(child.quantity ?? child.qty ?? 1);
             const cTotal = cPrice * cQty;
+            const cUnitDisplay = child.isOptional && cPrice === 0
+              ? 'Optional'
+              : (cPrice > 0 ? formatLKR(cPrice) : '0');
+            const cTotalDisplay = child.isOptional
+              ? (cTotal > 0 ? `Optional (${formatLKR(cTotal)})` : 'Optional')
+              : (cTotal > 0 ? formatLKR(cTotal) : '0');
             childRowIndices.add(tableBody.length);
             tableBody.push([
               `${pIdx + 1}.${cIdx + 1}`,
               child.isOptional ? `— ${child.name || 'Sub-item'} (Optional)` : `— ${child.name || 'Sub-item'}`,
               child.description || child.desc || '',
+              cUnitDisplay,
               String(cQty),
-              child.isOptional ? `Optional (${cTotal > 0 ? formatLKR(cTotal) : '0'})` : (cTotal > 0 ? formatLKR(cTotal) : '0')
+              cTotalDisplay
             ]);
           });
         }
       });
     } else {
       tableBody = [
-        ['1', 'Software License Package & Enterprise Support', 'Package • Annual', '1', formatLKR(subTotal)]
+        ['1', 'Software License Package & Enterprise Support', 'Package • Annual', formatLKR(subTotal), '1', formatLKR(subTotal)]
       ];
     }
 
     runAutoTable(doc, {
       startY: tableStartY,
-      head: [['#', 'Item / Deliverable', 'Description', 'Qty', 'Amount']],
+      head: [['#', 'Item / Deliverable', 'Description', 'Unit Price', 'Qty', 'Line Total']],
       body: tableBody,
       theme: 'plain',
       showHead: 'everyPage',
@@ -529,10 +550,11 @@ export const generateDocumentPDF = (type, documentData, items) => {
         cellPadding: 4
       },
       columnStyles: {
-        0: { cellWidth: 14, halign: 'left' },
-        1: { cellWidth: 52 },
-        3: { cellWidth: 14, halign: 'center' },
-        4: { cellWidth: 32, halign: 'right' }
+        0: { cellWidth: 12, halign: 'left' },
+        1: { cellWidth: 44 },
+        3: { cellWidth: 28, halign: 'right' },
+        4: { cellWidth: 12, halign: 'center' },
+        5: { cellWidth: 30, halign: 'right' }
       },
       styles: {
         fontSize: 8.5,
@@ -546,10 +568,10 @@ export const generateDocumentPDF = (type, documentData, items) => {
           const isChild = childRowIndices.has(data.row.index);
           if (isChild) {
             data.cell.styles.textColor = [71, 85, 105];
-            if (data.column.index === 4) {
+            if (data.column.index === 5 || data.column.index === 3) {
               data.cell.styles.fontStyle = 'italic';
             }
-          } else if (data.column.index === 0 || data.column.index === 1 || data.column.index === 4) {
+          } else if (data.column.index === 0 || data.column.index === 1 || data.column.index === 5) {
             data.cell.styles.fontStyle = 'bold';
           }
         }
@@ -559,24 +581,31 @@ export const generateDocumentPDF = (type, documentData, items) => {
     // ── Totals ────────────────────────────────────────────────────────────────
     let finalY = (doc.lastAutoTable?.finalY || 120) + 8;
 
-    if (discountAmount > 0) {
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 116, 139);
-      doc.text('Subtotal:', pageWidth - 65, finalY + 4, { align: 'right' });
-      doc.text(formatLKR(subTotal), pageWidth - 14, finalY + 4, { align: 'right' });
-      
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Subtotal:', pageWidth - 65, finalY + 4, { align: 'right' });
+    doc.text(formatLKR(subTotal), pageWidth - 14, finalY + 4, { align: 'right' });
+
+    if (!isInvoice || discountAmount > 0) {
       finalY += 6;
-      doc.setTextColor(220, 38, 38);
+      doc.setTextColor(discountAmount > 0 ? 220 : 100, discountAmount > 0 ? 38 : 116, discountAmount > 0 ? 38 : 139);
       doc.text('Discount:', pageWidth - 65, finalY + 4, { align: 'right' });
-      doc.text(`- ${formatLKR(discountAmount)}`, pageWidth - 14, finalY + 4, { align: 'right' });
-      finalY += 6;
+      doc.text(discountAmount > 0 ? `- ${formatLKR(discountAmount)}` : formatLKR(0), pageWidth - 14, finalY + 4, { align: 'right' });
     }
 
+    if (!isInvoice || taxAmount > 0) {
+      finalY += 6;
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Tax / VAT${taxRate > 0 ? ` (${taxRate}%)` : ''}:`, pageWidth - 65, finalY + 4, { align: 'right' });
+      doc.text(formatLKR(taxAmount), pageWidth - 14, finalY + 4, { align: 'right' });
+    }
+
+    finalY += 7;
     doc.setFontSize(10.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
-    doc.text('Total Amount Due:', pageWidth - 65, finalY + 6, { align: 'right' });
+    doc.text(isInvoice ? 'Total Amount Due:' : 'Total Quotation:', pageWidth - 65, finalY + 6, { align: 'right' });
 
     doc.setFontSize(13);
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -651,9 +680,23 @@ export const generateDocumentPDF = (type, documentData, items) => {
       currentY = doc.lastAutoTable.finalY + 6;
     }
 
-    // ── Footer ────────────────────────────────────────────────────────────────
-    // ── Bank Account / Verification ──────────────────────────────────────────
+    // ── Payment Terms & Bank Account ─────────────────────────────────────────
     const showBank = (isInvoice || savedConfig.showBankDetailsOnDocs) && savedConfig.bankDetails?.accountNumber;
+    const paymentTermsText = documentData?.paymentTerms || (
+      isInvoice
+        ? 'Payment is due by the specified due date via bank transfer or approved payment gateway.'
+        : (savedConfig?.quotePaymentTerms || '50% advance upon proposal acceptance; balance 50% upon delivery and sign-off.')
+    );
+    const termsY = showBank ? pageHeight - 62 : pageHeight - 40;
+    doc.setFontSize(8);
+    doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.text('PAYMENT TERMS:', 14, termsY);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 100, 100);
+    const splitPaymentTerms = doc.splitTextToSize(paymentTermsText, pageWidth - 28);
+    doc.text(splitPaymentTerms.slice(0, 2), 14, termsY + 4.5);
+
     if (showBank) {
       const bankY = pageHeight - 45;
       doc.setFontSize(8);
@@ -687,8 +730,11 @@ export const generateDocumentPDF = (type, documentData, items) => {
     doc.setTextColor(100, 116, 139);
     doc.text(footerMsg, 14, pageHeight - 24);
 
-    const rawNotes = savedConfig.pdfNotes || 'This document is computer-generated by Seynex Technology Sales Management Suite.';
-    const cleanNotes = rawNotes.replace(/GymSales\s*(Pro)?(\s*Management\s*System)?/gi, 'Seynex Technology Sales Management Suite').trim();
+    const rawNotes = savedConfig.pdfNotes || 'This document is computer-generated by Seynex Technology Management Suite.';
+    const cleanNotes = rawNotes
+      .replace(/GymSales\s*(Pro)?(\s*Management\s*System)?/gi, 'Seynex Technology Management Suite')
+      .replace(/Seynex Technology Sales Management Suite/gi, 'Seynex Technology Management Suite')
+      .trim();
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
     doc.text(cleanNotes, 14, pageHeight - 18);
@@ -696,7 +742,8 @@ export const generateDocumentPDF = (type, documentData, items) => {
     applyPageHeaderFooter(doc, {
       title: isInvoice ? 'Tax Invoice' : 'Quotation Proposal',
       companyConfig: savedConfig,
-      primaryColor
+      primaryColor,
+      footerDateLabel: isInvoice ? 'Invoice Issued' : 'Quote Issued'
     });
 
     // ── Save ──────────────────────────────────────────────────────────────────
