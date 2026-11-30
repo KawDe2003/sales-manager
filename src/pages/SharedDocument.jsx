@@ -601,13 +601,28 @@ const SharedDocument = () => {
 
         @media (max-width: 640px) {
           .shared-doc-wrapper {
-            padding: 16px 10px !important;
+            padding: 12px 10px 32px 10px !important;
+          }
+          .shared-top-actions {
+            width: 100% !important;
+            flex-wrap: wrap !important;
+          }
+          .shared-top-actions .btn {
+            flex: 1 1 140px !important;
+            justify-content: center !important;
+            min-height: 44px !important;
+            font-size: 0.82rem !important;
           }
           .shared-doc-card {
             border-radius: 20px !important;
           }
           .shared-doc-card-inner {
-            padding: 20px 14px !important;
+            padding: 18px 14px !important;
+          }
+          .shared-address-bar {
+            padding: 14px 16px !important;
+            gap: 14px !important;
+            margin-bottom: 20px !important;
           }
           .shared-billing-card {
             padding: 16px 14px !important;
@@ -622,8 +637,14 @@ const SharedDocument = () => {
             flex-direction: column !important;
           }
           .shared-account-card {
-            padding: 20px 16px !important;
+            padding: 18px 16px !important;
             border-radius: 18px !important;
+          }
+          .shared-response-actions .btn {
+            max-width: 100% !important;
+            width: 100% !important;
+            flex: 1 1 100% !important;
+            min-height: 48px !important;
           }
           .shared-doc-footer {
             padding: 16px 16px !important;
@@ -680,7 +701,7 @@ const SharedDocument = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+        <div className="shared-top-actions" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           {isPreview && (
             <button 
               type="button"
@@ -692,10 +713,10 @@ const SharedDocument = () => {
               <ArrowLeft size={16} /> Back to Quotations
             </button>
           )}
-          <button onClick={handleDownloadPDF} className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.15)', height: '42px' }}>
+          <button type="button" onClick={() => window.print()} className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.15)', height: '42px' }}>
             <Printer size={18} /> Print PDF
           </button>
-          <button onClick={handleDownloadPDF} className="btn btn-primary" style={{ height: '42px', padding: '0 20px', fontSize: '0.9rem' }}>
+          <button type="button" onClick={handleDownloadPDF} className="btn btn-primary" style={{ height: '42px', padding: '0 20px', fontSize: '0.9rem' }}>
             <Download size={18} /> Download {isQuote ? 'Quotation' : 'Invoice'}
           </button>
         </div>
@@ -1555,7 +1576,7 @@ const SharedDocument = () => {
                       : 'Choose an option below to approve the proposal, propose a custom budget, or decline.'}
                   </p>
 
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+                  <div className="shared-response-actions" style={{ display: 'flex', justifyContent: 'center', alignItems: 'stretch', flexWrap: 'wrap', gap: '12px' }}>
                     {/* ACCEPT BUTTON */}
                     <button 
                       type="button"
@@ -1644,12 +1665,16 @@ const SharedDocument = () => {
                       className="btn btn-primary" 
                       style={{ 
                         background: 'linear-gradient(135deg, #10b981, #059669)', 
-                        padding: '14px 28px', 
+                        padding: '14px 22px', 
                         fontWeight: 800,
-                        fontSize: '0.95rem',
+                        fontSize: '0.92rem',
                         boxShadow: '0 8px 20px rgba(16, 185, 129, 0.35)',
                         border: 'none',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        flex: '1 1 190px',
+                        maxWidth: '280px',
+                        justifyContent: 'center',
+                        whiteSpace: 'nowrap'
                       }}>
                       <CheckCircle size={18} /> ACCEPT QUOTATION
                     </button>
@@ -1666,12 +1691,16 @@ const SharedDocument = () => {
                       style={{ 
                         background: 'linear-gradient(135deg, #f59e0b, #d97706)', 
                         color: '#ffffff',
-                        padding: '14px 26px', 
+                        padding: '14px 22px', 
                         fontWeight: 800,
-                        fontSize: '0.95rem',
+                        fontSize: '0.92rem',
                         boxShadow: '0 8px 20px rgba(245, 158, 11, 0.25)',
                         border: 'none',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        flex: '1 1 190px',
+                        maxWidth: '280px',
+                        justifyContent: 'center',
+                        whiteSpace: 'nowrap'
                       }}>
                       <DollarSign size={18} /> {docData.status === 'Counter Offer' ? 'REVISE COUNTER OFFER' : 'PROPOSE BUDGET'}
                     </button>
@@ -1686,10 +1715,14 @@ const SharedDocument = () => {
                         color: 'var(--danger, #ef4444)', 
                         background: 'rgba(239, 68, 68, 0.1)', 
                         border: '1.5px solid rgba(239, 68, 68, 0.35)', 
-                        padding: '14px 22px', 
+                        padding: '14px 20px', 
                         fontWeight: 700,
-                        fontSize: '0.95rem',
-                        cursor: 'pointer'
+                        fontSize: '0.92rem',
+                        cursor: 'pointer',
+                        flex: '1 1 190px',
+                        maxWidth: '280px',
+                        justifyContent: 'center',
+                        whiteSpace: 'nowrap'
                       }}>
                       <XCircle size={18} /> REJECT QUOTATION
                     </button>
@@ -1884,16 +1917,24 @@ const SharedDocument = () => {
 
       {/* PROPOSE BUDGET (COUNTER OFFER) MODAL */}
       {showProposeModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.9)', backdropFilter: 'blur(20px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '24px'
-        }}>
-          <div className="glass-panel" style={{ 
-            maxWidth: '520px', width: '100%', padding: '36px',
-            border: '1px solid rgba(255,255,255,0.15)', boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
-            background: '#0f172a'
-          }}>
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowProposeModal(false); }}
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            background: 'rgba(2, 6, 23, 0.9)', backdropFilter: 'blur(20px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-panel"
+            style={{ 
+              maxWidth: '520px', width: '100%', padding: 'clamp(20px, 4vw, 32px)',
+              maxHeight: 'min(92vh, calc(100dvh - 24px))', overflowY: 'auto',
+              border: '1px solid rgba(255,255,255,0.15)', boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
+              background: '#0f172a'
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
               <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <DollarSign size={22} color="#f59e0b" />
@@ -1995,12 +2036,12 @@ const SharedDocument = () => {
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                 <button 
                   type="button" 
                   className="btn btn-secondary" 
                   onClick={() => setShowProposeModal(false)}
-                  style={{ height: '44px', padding: '0 20px', color: '#cbd5e1' }}
+                  style={{ height: '44px', padding: '0 20px', color: '#cbd5e1', flex: '1 1 120px', justifyContent: 'center' }}
                 >
                   Cancel
                 </button>
@@ -2008,7 +2049,7 @@ const SharedDocument = () => {
                   type="submit" 
                   disabled={isSubmitting}
                   className="btn" 
-                  style={{ height: '44px', padding: '0 24px', background: '#f59e0b', color: '#ffffff', fontWeight: 800 }}
+                  style={{ height: '44px', padding: '0 24px', background: '#f59e0b', color: '#ffffff', fontWeight: 800, flex: '1 1 180px', justifyContent: 'center' }}
                 >
                   {isSubmitting ? 'Submitting...' : 'Submit Counter Offer'}
                 </button>
@@ -2020,24 +2061,80 @@ const SharedDocument = () => {
 
       {/* REJECT QUOTATION MODAL */}
       {showRejectModal && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.9)', backdropFilter: 'blur(20px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '24px'
-        }}>
-          <div className="glass-panel" style={{ 
-            maxWidth: '460px', width: '100%', padding: '36px',
-            border: '1px solid rgba(255,255,255,0.15)', boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
-            background: '#0f172a'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowRejectModal(false); }}
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            background: 'rgba(2, 6, 23, 0.9)', backdropFilter: 'blur(20px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-panel"
+            style={{ 
+              maxWidth: '480px', width: '100%', padding: 'clamp(20px, 4vw, 32px)',
+              maxHeight: 'min(92vh, calc(100dvh - 24px))', overflowY: 'auto',
+              border: '1px solid rgba(255,255,255,0.15)', boxShadow: '0 32px 64px rgba(0,0,0,0.5)',
+              background: '#0f172a'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <XCircle size={22} color="#ef4444" />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#ffffff', margin: 0 }}>Decline Proposal</h3>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', margin: 0 }}>Decline Proposal</h3>
                 <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>Confirm declining Quotation #{docData.quoteNumber}</p>
               </div>
+            </div>
+
+            {/* Offer Budget Alternative Prompt */}
+            <div style={{
+              padding: '14px 16px',
+              borderRadius: '12px',
+              background: 'rgba(245, 158, 11, 0.1)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              marginBottom: '20px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap'
+            }}>
+              <div style={{ flex: '1 1 200px' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fbbf24', marginBottom: '2px' }}>
+                  Have a different budget in mind?
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#cbd5e1', lineHeight: 1.4 }}>
+                  Instead of declining, offer your target budget and our team will review it.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setShowRejectModal(false);
+                  setProposedAmount(docData.amount?.toString() || '');
+                  setShowProposeModal(true);
+                }}
+                style={{
+                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                  color: '#ffffff',
+                  padding: '9px 14px',
+                  fontSize: '0.8rem',
+                  fontWeight: 800,
+                  border: 'none',
+                  borderRadius: '10px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <DollarSign size={15} /> Offer Budget
+              </button>
             </div>
 
             <form onSubmit={async (e) => {
@@ -2049,12 +2146,15 @@ const SharedDocument = () => {
                 }
                 setDocData(prev => ({ ...prev, status: 'Rejected', rejectionReason }));
                 setShowRejectModal(false);
-                showNotification('Quotation has been declined.', 'info');
+                if (showNotification) showNotification('Quotation has been declined.', 'info');
+              } catch (err) {
+                console.error('Error rejecting quotation:', err);
+                if (showNotification) showNotification('Failed to decline quotation. Please try again.', 'error');
               } finally {
                 setIsSubmitting(false);
               }
             }}>
-              <div style={{ marginBottom: '24px' }}>
+              <div style={{ marginBottom: '20px' }}>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '8px' }}>
                   Reason for declining (Optional)
                 </label>
@@ -2071,12 +2171,12 @@ const SharedDocument = () => {
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                 <button 
                   type="button" 
                   className="btn btn-secondary" 
                   onClick={() => setShowRejectModal(false)}
-                  style={{ height: '44px', padding: '0 20px', color: '#cbd5e1' }}
+                  style={{ height: '44px', padding: '0 20px', color: '#cbd5e1', flex: '1 1 110px', justifyContent: 'center' }}
                 >
                   Back
                 </button>
@@ -2084,7 +2184,7 @@ const SharedDocument = () => {
                   type="submit" 
                   disabled={isSubmitting}
                   className="btn" 
-                  style={{ height: '44px', padding: '0 24px', background: '#ef4444', color: '#ffffff', fontWeight: 800 }}
+                  style={{ height: '44px', padding: '0 24px', background: '#ef4444', color: '#ffffff', fontWeight: 800, flex: '1 1 160px', justifyContent: 'center' }}
                 >
                   {isSubmitting ? 'Declining...' : 'Confirm Decline'}
                 </button>
