@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import ReactDOM from 'react-dom';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Search } from 'lucide-react';
 
 /**
  * CustomSelect — premium portal-based dropdown rendered at <body> level,
@@ -15,14 +15,18 @@ const CustomSelect = ({
   triggerStyle = {},
   className = '',
   disabled = false,
-  size = 'md'
+  size = 'md',
+  searchable = false,
+  searchPlaceholder = 'Search...'
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [dropPos, setDropPos] = useState({ top: 0, left: 0, width: 200, openUpwards: false });
   const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   /* ── Normalise options ──────────────────────────────────────────────────── */
   const formattedOptions = options.map(opt => {
@@ -73,9 +77,13 @@ const CustomSelect = ({
       setMounted(true);
       timer = requestAnimationFrame(() => {
         setVisible(true);
+        if (searchable) {
+          setTimeout(() => searchInputRef.current?.focus(), 20);
+        }
       });
     } else {
       setVisible(false);
+      setSearchQuery('');
       timer = setTimeout(() => {
         setMounted(false);
       }, 160);
@@ -84,7 +92,7 @@ const CustomSelect = ({
       cancelAnimationFrame(timer);
       clearTimeout(timer);
     };
-  }, [isOpen]);
+  }, [isOpen, searchable]);
 
   /* ── Close on outside click, scroll, resize or Escape ──────────────────── */
   useEffect(() => {
@@ -165,12 +173,53 @@ const CustomSelect = ({
             boxSizing:            'border-box'
           }}
         >
-          {formattedOptions.length === 0 ? (
+          {searchable && (
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              style={{
+                position: 'sticky',
+                top: 0,
+                zIndex: 2,
+                background: 'var(--surface)',
+                padding: '4px 4px 8px 4px',
+                borderBottom: '1px solid var(--border)',
+                marginBottom: '4px'
+              }}
+            >
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px', pointerEvents: 'none' }} />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  style={{
+                    width: '100%',
+                    padding: '6px 10px 6px 30px',
+                    fontSize: '0.82rem',
+                    borderRadius: 'var(--radius-sm, 8px)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-2, var(--surface))',
+                    color: 'var(--text)',
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {(() => {
+            const q = searchQuery.trim().toLowerCase();
+            const filteredOptions = searchable && q
+              ? formattedOptions.filter(opt => opt.value !== '' && opt.label.toLowerCase().includes(q))
+              : formattedOptions;
+            return filteredOptions.length === 0 ? (
             <div style={{ padding: '10px 14px', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>
               No options
             </div>
           ) : (
-            formattedOptions.map((opt, idx) => {
+            filteredOptions.map((opt, idx) => {
               const isSel = String(opt.value) === String(value);
               return (
                 <div
@@ -228,7 +277,8 @@ const CustomSelect = ({
                 </div>
               );
             })
-          )}
+          );
+          })()}
         </div>,
         document.body
       )

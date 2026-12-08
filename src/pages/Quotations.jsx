@@ -364,7 +364,22 @@ const QuoteCard = ({
       const res = await verifyAndGetShareLink('quote', quote);
       if (res && (res.shareUrl || res.link)) finalLink = res.shareUrl || res.link;
     }
-    const text = `Hello ${quote.prospectName || 'Valued Customer'},\n\nPlease review your quotation *#${quote.quoteNumber}* from ${smsConfig?.companyName || 'Seynex Technology'}.\n\n*Total:* LKR ${(Number(quote.amount) || 0).toLocaleString()}\n*Validity:* ${quote.validUntil ? new Date(quote.validUntil).toLocaleDateString() : '30 Days'}\n\nView & respond directly online:\n${finalLink}\n\nThank you!`;
+    const matchedCustomer = (customers || []).find(c =>
+      (quote.customerId && c.id === quote.customerId) ||
+      (quote.prospectName && c.gymName && c.gymName.toLowerCase() === quote.prospectName.toLowerCase())
+    );
+    const ownerName = quote.ownerName || matchedCustomer?.ownerName || '';
+    const greetingName = ownerName
+      ? `${ownerName}${quote.prospectName ? ` (${quote.prospectName})` : ''}`
+      : (quote.prospectName || 'Valued Customer');
+
+    const text = [
+      `Hello *${greetingName}*,`,
+      `Please review your quotation *#${quote.quoteNumber}* from *${smsConfig?.companyName || 'Seynex Technology'}*.`,
+      `────────────────────\n*Quotation Summary*\n• *Total:* LKR ${(Number(quote.amount) || 0).toLocaleString()}\n• *Validity:* ${quote.validUntil ? new Date(quote.validUntil).toLocaleDateString() : '30 Days'}\n────────────────────`,
+      `*View & respond directly online:*\n${finalLink}`,
+      `Thank you!`
+    ].join('\n\n');
     openWhatsApp({
       phone: quote.prospectPhone || '',
       text
@@ -1461,6 +1476,8 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <CustomSelect 
                       value={selectedInventoryId}
+                      searchable={true}
+                      searchPlaceholder="Search catalog items..."
                       onChange={(val) => {
                         if (val) {
                           handleAddItemById(val);

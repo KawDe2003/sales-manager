@@ -805,6 +805,8 @@ const CustomerModal = ({ onClose, onSave, initialData, nextCustomerCode, custome
                 />
               </div>
 
+              {editingCustomer && (
+                <>
               {/* Cloud Subscription & Billing Model */}
               <div className="form-group md:col-span-2" style={{
                 marginTop: '10px',
@@ -1164,6 +1166,8 @@ const CustomerModal = ({ onClose, onSave, initialData, nextCustomerCode, custome
                   })}
                 </div>
               </div>
+                </>
+              )}
             </div>
           </div>
 
