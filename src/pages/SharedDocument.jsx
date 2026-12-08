@@ -2271,8 +2271,8 @@ const SharedDocument = () => {
               </div>
             </div>
 
-            <div style={{ padding: '22px 24px', overflowY: 'auto', fontSize: '0.86rem', color: '#334155', lineHeight: 1.7, whiteSpace: 'pre-line' }}>
-              {termsLang === 'en' && (
+            <div style={{ padding: '22px 24px', overflowY: 'auto', fontSize: '0.86rem', color: '#334155', lineHeight: 1.7 }}>
+              {(termsLang === 'en' ? (
 `• Payment
 All payments must be made as per the agreed terms. Late payments may result in service suspension.
 Annual Payment: Subscriptions must be renewed before expiration to avoid service disruption. There are no refunds for early cancellations.
@@ -2322,8 +2322,7 @@ Both parties agree to keep all pricing, technical details, and business informat
 
 • Governing Law
 These terms and conditions are governed by the laws of Sri Lanka.`
-              )}
-              {termsLang === 'si' && (
+              ) : termsLang === 'si' ? (
 `• ගෙවීම්
 සියලුම ගෙවීම් එකඟ වූ කොන්දේසි අනුව සිදු කළ යුතුය. ප්‍රමාද වූ ගෙවීම් හේතුවෙන් සේවාව අත්හිටුවීමට ඉඩ ඇත.
 වාර්ෂික ගෙවීම්: සේවා බාධා වළක්වා ගැනීම සඳහා කල් ඉකුත් වීමට පෙර දායකත්වය අලුත් කළ යුතුය. කලින් අවලංගු කිරීම් සඳහා මුදල් ආපසු ගෙවනු නොලැබේ.
@@ -2373,8 +2372,7 @@ ZKTeco උපාංග මිලදී ගැනීම සහ නඩත්තු
 
 • නීතිමය බලපෑම
 මෙම නියමයන් සහ කොන්දේසි ශ්‍රී ලංකාවේ නීති මගින් පාලනය වේ.`
-              )}
-              {termsLang === 'ta' && (
+              ) : (
 `• கட்டணம்
 அனைத்து கட்டணங்களும் ஒப்புக்கொண்ட விதிமுறைகளின்படி செலுத்தப்பட வேண்டும். தாமதமான கட்டணங்கள் சேவை இடைநிறுத்தத்திற்கு வழிவகுக்கும்.
 வருடாந்திர கட்டணம்: சேவை தடையைத் தவிர்க்க காலாவதியாகும் முன் சந்தாக்கள் புதுப்பிக்கப்பட வேண்டும். முன்கூட்டிய ரத்துசெய்தல்களுக்கு பணம் திரும்பப் பெறப்படாது.
@@ -2424,7 +2422,23 @@ ZKTeco சாதனங்களை வாங்கி பராமரிப்�
 
 • ஆளும் சட்டம்
 இந்த விதிமுறைகள் மற்றும் நிபந்தனைகள் இலங்கைச் சட்டங்களால் நிர்வகிக்கப்படுகின்றன.`
-              )}
+              )).split('\n').map((line, i) => {
+                if (!line.trim()) return <div key={i} style={{ height: '10px' }} />;
+                const isBullet = line.trim().startsWith('•');
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      paddingLeft: isBullet ? '0px' : '14px',
+                      fontWeight: isBullet ? 700 : 400,
+                      color: isBullet ? '#0f172a' : '#334155',
+                      marginTop: isBullet ? '2px' : '0px'
+                    }}
+                  >
+                    {line}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
