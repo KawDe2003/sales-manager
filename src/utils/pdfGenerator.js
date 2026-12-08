@@ -652,14 +652,14 @@ export const generateDocumentPDF = (type, documentData, items) => {
     const unifiedTermsText = documentData?.agreementTerms || documentData?.paymentTerms || (
       isInvoice
         ? 'Payment is due by the specified due date via bank transfer or approved payment gateway.'
-        : (savedConfig?.quotePaymentTerms || '1. Validity: 30 days from date of issue.\n2. Payment Terms: 50% advance upon proposal acceptance; balance 50% upon delivery and sign-off.')
+        : (savedConfig?.quotePaymentTerms || '1. Validity: 14 days from date of issue.\n2. Payment Terms: 70% before installation; balance 30% after 7 days.')
     );
 
     if (unifiedTermsText) {
       const splitTerms = doc.splitTextToSize(unifiedTermsText, 180);
       const requiredSpace = 8 + (splitTerms.length * 4.2);
 
-      if (currentY + requiredSpace > pageHeight - 52) {
+      if (!isInvoice || currentY + requiredSpace > pageHeight - 52) {
         doc.addPage();
         currentY = 20;
       }
