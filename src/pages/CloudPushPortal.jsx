@@ -9,7 +9,7 @@ import {
   Radio, Power, RotateCcw, Trash2, DownloadCloud, UploadCloud,
   HardDrive, Terminal, Plus, Play, Pause, AlertTriangle, Check,
   LogIn, LogOut, ArrowUpDown, X, Building2, Edit3, SlidersHorizontal, ChevronRight,
-  Shield, CheckCircle, Sliders, ChevronDown, ChevronUp, Lock, Edit2
+  Shield, CheckCircle, Sliders, ChevronDown, ChevronUp, Lock, Edit2, Zap
 } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, 
@@ -3814,6 +3814,29 @@ export default function CloudPushPortal() {
                     </span>
                   )}
                 </div>
+                {!editingProfileId && (
+                  <div style={{ marginBottom: '12px' }}>
+                    <label className="form-label" style={{ fontSize: '0.78rem', marginBottom: '4px' }}>Select System Customer (Optional)</label>
+                    <CustomSelect
+                      searchable={true}
+                      searchPlaceholder="Search customers..."
+                      value=""
+                      placeholder="-- Select an existing customer to auto-fill --"
+                      onChange={(custId) => {
+                        const c = (customers || []).find(item => item.id === custId);
+                        if (!c) return;
+                        setModalGymName(c.gymName || c.name || '');
+                        setModalClientCode(c.customerCode || '');
+                        setModalContactName(c.ownerName || c.name || '');
+                        setModalPhone(c.phone || '');
+                      }}
+                      options={(customers || []).map(c => ({
+                        value: c.id,
+                        label: `${c.gymName || c.name}${c.customerCode ? ` (${c.customerCode})` : ''}${c.ownerName ? ` • ${c.ownerName}` : ''}`
+                      }))}
+                    />
+                  </div>
+                )}
                 <div className="cloud-modal-grid">
                   <div>
                     <label className="form-label" style={{ fontSize: '0.78rem', marginBottom: '4px' }}>Client / Business Name *</label>

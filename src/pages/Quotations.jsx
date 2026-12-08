@@ -376,7 +376,7 @@ const QuoteCard = ({
     const text = [
       `Hello *${greetingName}*,`,
       `Please review your quotation *#${quote.quoteNumber}* from *${smsConfig?.companyName || 'Seynex Technology'}*.`,
-      `────────────────────\n*Quotation Summary*\n• *Total:* LKR ${(Number(quote.amount) || 0).toLocaleString()}\n• *Validity:* ${quote.validUntil ? new Date(quote.validUntil).toLocaleDateString() : '30 Days'}\n────────────────────`,
+      `────────────────────\n*Quotation Summary*\n• *Total:* LKR ${(Number(quote.amount) || 0).toLocaleString()}\n• *Validity:* ${quote.validUntil ? new Date(quote.validUntil).toLocaleDateString() : '14 Days'}\n────────────────────`,
       `*View & respond directly online:*\n${finalLink}`,
       `Thank you!`
     ].join('\n\n');
@@ -848,7 +848,57 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     discount: initialDiscount,
     validUntil: initialData?.validUntil || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
     notes: initialData?.notes || '',
-    agreementTerms: initialData?.agreementTerms || '1. Validity: 30 days from date of issue.\n2. Payment Terms: 50% advance upon contract signing, balance on completion.\n3. Taxes: All rates quoted are in Sri Lankan Rupees (LKR).'
+    agreementTerms: initialData?.agreementTerms || [
+      '• Payment',
+      'All payments must be made as per the agreed terms. Late payments may result in service suspension.',
+      'Annual Payment: Subscriptions must be renewed before expiration to avoid service disruption. There are no refunds for early cancellations.',
+      'Payments can be arranged as follows: firstly, you should pay 70% of the quoted amount before installation; after one week (7 days), the rest (30%) should be paid.',
+      '',
+      '• Payment Methods: We accept bank transfers. Users are responsible for any transaction fees.',
+      '',
+      '• Bank Details',
+      'Account Name: B M A P K DE SILVA',
+      'Bank Name: Sampath Bank',
+      'Branch: Ratmalana Branch',
+      'Account Number: 1018 5281 9432',
+      '',
+      '• ZKTeco Fingerprint Device',
+      'The software is compatible with ZKTeco Fingerprint Devices for member check-in and attendance tracking.',
+      'Users are responsible for purchasing and maintaining their own ZKTeco devices.',
+      'The Company provides integration support but is not responsible for hardware malfunctions or third-party technical issues.',
+      '',
+      '• Warranty',
+      'The warranty applies only to manufacturing defects and does not cover damages caused by misuse, improper installation, or external factors.',
+      'Warranty claims must be submitted with proof of purchase and within the warranty period.',
+      'After the warranty period, support and repairs will be provided with applicable replacement/service charges.',
+      '',
+      '• Service Usage',
+      'The software is provided as-is. Unauthorized access, sharing, or modification is prohibited.',
+      '',
+      '• Data Privacy',
+      'User data is processed securely (Encrypted) and will not be shared without consent unless required by law.',
+      '',
+      '• Liability',
+      'Seynex Technology is not responsible for any losses arising from software use.',
+      '',
+      '• Termination',
+      'Non-compliance with terms may result in service suspension.',
+      '',
+      '• Quotation Validity',
+      'This quotation is valid for 14 days from the date of issue unless otherwise specified.',
+      '',
+      '• Delivery & Installation',
+      'Hardware delivery and software installation will be scheduled upon receipt of the 70% advance payment.',
+      '',
+      '• Support & Maintenance',
+      'Technical support is provided during standard business hours. On-site visits outside the warranty scope may incur additional service charges.',
+      '',
+      '• Confidentiality',
+      'Both parties agree to keep all pricing, technical details, and business information confidential.',
+      '',
+      '• Governing Law',
+      'These terms and conditions are governed by the laws of Sri Lanka.'
+    ].join('\n')
   });
 
   const [selectedInventoryId, setSelectedInventoryId] = useState('');
@@ -1110,10 +1160,10 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     };
   }, []);
 
-  if (typeof document === 'undefined') return null;
-
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [initialDraftSnapshot] = useState(() => JSON.stringify({ formData, taxRate }));
+
+  if (typeof document === 'undefined') return null;
 
   const handleAttemptClose = () => {
     const isDraftDirty = !isLocked && JSON.stringify({ formData, taxRate }) !== initialDraftSnapshot;
