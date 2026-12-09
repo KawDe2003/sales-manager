@@ -1171,6 +1171,14 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     }
   });
   const [templateName, setTemplateName] = useState('');
+  const [showManageTemplates, setShowManageTemplates] = useState(false);
+
+  const handleDeleteTemplate = (tplId) => {
+    const updated = quoteTemplates.filter(t => t.id !== tplId);
+    setQuoteTemplates(updated);
+    localStorage.setItem('seynex_quote_templates', JSON.stringify(updated));
+    showNotification && showNotification('Template deleted.', 'info');
+  };
 
   const handleSaveTemplate = () => {
     const name = templateName.trim();
@@ -1594,6 +1602,14 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                       style={{ height: '34px', padding: '0 12px', fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap' }}
                     >
                       Save Template
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setShowManageTemplates(true)}
+                      style={{ height: '34px', padding: '0 12px', fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                    >
+                      Manage ({quoteTemplates.length})
                     </button>
                   </div>
 
@@ -2162,6 +2178,78 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
         </form>
       </div>
     </div>
+    {showManageTemplates && (
+      <div
+        onClick={(e) => { if (e.target === e.currentTarget) setShowManageTemplates(false); }}
+        style={{
+          position: 'fixed', inset: 0, background: 'rgba(2, 6, 23, 0.78)', backdropFilter: 'blur(8px)',
+          zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+        }}
+      >
+        <div style={{
+          width: '100%', maxWidth: '520px', maxHeight: '80vh', background: 'var(--bg-primary, #0f172a)',
+          border: '1px solid var(--panel-border)', borderRadius: '16px', overflow: 'hidden',
+          display: 'flex', flexDirection: 'column'
+        }}>
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--panel-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Manage Quotation Templates ({quoteTemplates.length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowManageTemplates(false)}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1rem', fontWeight: 700 }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {quoteTemplates.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                No saved templates yet. Enter a template name and click "Save Template" to create one.
+              </div>
+            ) : (
+              quoteTemplates.map(tpl => (
+                <div
+                  key={tpl.id}
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px',
+                    padding: '10px 12px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--panel-border)'
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {tpl.name}
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                      {tpl.items?.length || 0} item(s) • Tax: {tpl.taxRate || 0}%
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => { handleLoadTemplate(tpl.id); setShowManageTemplates(false); }}
+                      style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    >
+                      Load
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-secondary"
+                      onClick={() => handleDeleteTemplate(tpl.id)}
+                      style={{ padding: '4px 10px', fontSize: '0.75rem', color: 'var(--danger, #ef4444)' }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    )}
     <DiscardDraftModal
       isOpen={showDiscardConfirm}
       title="Discard quotation draft?"

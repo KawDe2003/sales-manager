@@ -3006,6 +3006,28 @@ GRANT EXECUTE ON FUNCTION public.get_shared_document(text, text) TO anon, authen
               />
             </div>
 
+            <div className="form-group">
+              <label className="form-label">Quotation Terms &amp; Conditions (PDF Page 2)</label>
+              <textarea
+                className="form-input"
+                style={{ minHeight: '140px', fontSize: '0.82rem', lineHeight: 1.5 }}
+                placeholder="Leave blank to use default Seynex Quotation Terms & Conditions..."
+                value={smsConfig.quotePaymentTerms || ''}
+                onChange={e => updateSmsConfig({ ...smsConfig, quotePaymentTerms: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Invoice Terms &amp; Conditions (PDF Page 2)</label>
+              <textarea
+                className="form-input"
+                style={{ minHeight: '140px', fontSize: '0.82rem', lineHeight: 1.5 }}
+                placeholder="Leave blank to use default Seynex Invoice Terms & Conditions..."
+                value={smsConfig.invoicePaymentTerms || ''}
+                onChange={e => updateSmsConfig({ ...smsConfig, invoicePaymentTerms: e.target.value })}
+              />
+            </div>
+
             <div style={{ padding: '16px', background: 'var(--subtle-bg)', borderRadius: '12px', border: '1px solid var(--panel-border)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}><Info size={14} /> Client Portal Integration</div>
               These banking details and payment instructions are dynamically populated on the client self-service portal, email invoices, and downloadable PDF invoices.
