@@ -719,20 +719,96 @@ export const generateDocumentPDF = (type, documentData, items) => {
 
     if (unifiedTermsText) {
       doc.addPage();
-      currentY = 20;
+      currentY = 18;
 
-      doc.setFontSize(11);
+      // Attractive Page 2 Header Banner
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(14, currentY, 182, 1.5, 'F');
+      currentY += 7;
+
+      doc.setFontSize(13);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-      doc.text(isInvoice ? 'Invoice Terms & Conditions:' : 'Quotation Terms & Conditions:', 14, currentY);
+      doc.text(isInvoice ? 'INVOICE TERMS & CONDITIONS' : 'QUOTATION TERMS & CONDITIONS', 14, currentY);
 
-      currentY += 6.5;
-      const splitTerms = doc.splitTextToSize(unifiedTermsText, 180);
       doc.setFontSize(8.5);
       doc.setFont('helvetica', 'normal');
+      doc.setTextColor(120, 120, 120);
+      const docRef = isInvoice
+        ? (documentData?.invoiceNumber ? `Ref: #${documentData.invoiceNumber}` : '')
+        : (documentData?.quoteNumber ? `Ref: #${documentData.quoteNumber}` : '');
+      if (docRef) {
+        doc.text(docRef, 196, currentY, { align: 'right' });
+      }
+      currentY += 8;
+
+      // Bullet-aligned Terms & Conditions rendering
+      const termLines = String(unifiedTermsText).split('\n');
+      termLines.forEach((rawLine) => {
+        const line = rawLine.trim();
+        if (!line) {
+          currentY += 3;
+          return;
+        }
+        const isBullet = line.startsWith('•');
+        const xPos = isBullet ? 14 : 20;
+        const maxWidth = isBullet ? 182 : 176;
+
+        doc.setFontSize(isBullet ? 9.5 : 8.5);
+        doc.setFont('helvetica', isBullet ? 'bold' : 'normal');
+        const wrapped = doc.splitTextToSize(line, maxWidth);
+        const blockHeight = wrapped.length * 4.3;
+
+        if (currentY + blockHeight > pageHeight - 36) {
+          doc.addPage();
+          currentY = 20;
+        }
+
+        if (isBullet) {
+          doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+        } else {
+          doc.setTextColor(80, 80, 80);
+        }
+
+        doc.text(wrapped, xPos, currentY);
+        currentY += blockHeight + (isBullet ? 1.5 : 1);
+      });
+
+      // Attractive Wishes / Thank You Box
+      currentY += 6;
+      if (currentY + 22 > pageHeight - 25) {
+        doc.addPage();
+        currentY = 20;
+      }
+      doc.setFillColor(245, 247, 255);
+      doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(14, currentY, 182, 18, 2.5, 2.5, 'FD');
+
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.text(
+        isInvoice
+          ? `Thank you for your business with ${companyName}!`
+          : `Thank you for choosing ${companyName}!`,
+        105,
+        currentY + 7,
+        { align: 'center' }
+      );
+
+      doc.setFontSize(8.2);
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(90, 90, 90);
-      doc.text(splitTerms, 14, currentY);
-      currentY += (splitTerms.length * 4.2) + 6;
+      doc.text(
+        isInvoice
+          ? 'We truly appreciate your trust and look forward to continuing our partnership.'
+          : 'We look forward to partnering with you and delivering excellence for your business.',
+        105,
+        currentY + 13,
+        { align: 'center' }
+      );
+      currentY += 22;
     }
 
     // ── Installment Schedule Table ──────────────────────────────────────────
