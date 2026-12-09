@@ -848,6 +848,7 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
     discount: initialDiscount,
     validUntil: initialData?.validUntil || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
     notes: initialData?.notes || '',
+    specialNotes: initialData?.specialNotes || '',
     agreementTerms: initialData?.agreementTerms || [
       '• Payment',
       'All payments must be made as per the agreed terms. Late payments may result in service suspension.',
@@ -1162,6 +1163,47 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
 
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [initialDraftSnapshot] = useState(() => JSON.stringify({ formData, taxRate }));
+  const [quoteTemplates, setQuoteTemplates] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('seynex_quote_templates') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [templateName, setTemplateName] = useState('');
+
+  const handleSaveTemplate = () => {
+    const name = templateName.trim();
+    if (!name) return;
+    const newTpl = {
+      id: Date.now().toString(),
+      name,
+      items: formData.items,
+      discount: formData.discount,
+      taxRate,
+      specialNotes: formData.specialNotes,
+      agreementTerms: formData.agreementTerms
+    };
+    const updated = [newTpl, ...quoteTemplates.filter(t => t.name.toLowerCase() !== name.toLowerCase())];
+    setQuoteTemplates(updated);
+    localStorage.setItem('seynex_quote_templates', JSON.stringify(updated));
+    setTemplateName('');
+    showNotification && showNotification(`Template "${name}" saved!`, 'success');
+  };
+
+  const handleLoadTemplate = (tplId) => {
+    const tpl = quoteTemplates.find(t => t.id === tplId);
+    if (!tpl) return;
+    setFormData(prev => ({
+      ...prev,
+      items: Array.isArray(tpl.items) ? tpl.items : prev.items,
+      discount: tpl.discount ?? prev.discount,
+      specialNotes: tpl.specialNotes ?? prev.specialNotes,
+      agreementTerms: tpl.agreementTerms ?? prev.agreementTerms
+    }));
+    if (tpl.taxRate !== undefined) setTaxRate(tpl.taxRate);
+    showNotification && showNotification(`Loaded template "${tpl.name}"`, 'info');
+  };
 
   if (typeof document === 'undefined') return null;
 
@@ -1522,6 +1564,39 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
               )}
 
               {!isLocked && (
+                <>
+                {/* Quotation Templates Bar */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginBottom: '12px', padding: '10px 12px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.06)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
+                    <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                      <CustomSelect
+                        size="sm"
+                        searchable={true}
+                        searchPlaceholder="Search templates..."
+                        value=""
+                        placeholder={quoteTemplates.length === 0 ? 'No saved templates yet' : 'Load saved quotation template...'}
+                        onChange={(tplId) => { if (tplId) handleLoadTemplate(tplId); }}
+                        options={quoteTemplates.map(t => ({ value: t.id, label: `${t.name} (${t.items?.length || 0} items)` }))}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="New template name..."
+                      value={templateName}
+                      onChange={e => setTemplateName(e.target.value)}
+                      style={{ flex: '1 1 160px', height: '34px', fontSize: '0.8rem' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={handleSaveTemplate}
+                      disabled={!templateName.trim()}
+                      style={{ height: '34px', padding: '0 12px', fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                    >
+                      Save Template
+                    </button>
+                  </div>
+
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <CustomSelect 
@@ -1563,6 +1638,7 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                     <Plus size={15} /> Custom Item
                   </button>
                 </div>
+                </>
               )}
 
               {/* Added Items Responsive Table */}
@@ -2010,6 +2086,21 @@ const QuoteModal = ({ onClose, onSave, inventory = [], initialData, customers = 
                 </div>
               </div>
 
+            </div>
+
+            {/* Special Notes */}
+            <div style={{ marginBottom: '10px' }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-secondary)', display: 'block', marginBottom: '3px' }}>
+                Special Notes (Optional)
+              </label>
+              <textarea
+                className="form-input"
+                rows={2}
+                placeholder="Any special notes, custom delivery instructions, or client remarks..."
+                value={formData.specialNotes}
+                onChange={e => setFormData({ ...formData, specialNotes: e.target.value })}
+                style={{ width: '100%', fontSize: '0.82rem', padding: '8px 10px', resize: 'vertical' }}
+              />
             </div>
 
             {/* Row 5: Agreement Terms */}

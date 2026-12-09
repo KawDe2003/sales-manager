@@ -649,30 +649,88 @@ export const generateDocumentPDF = (type, documentData, items) => {
     // ── Agreement & Payment Terms ─────────────────────────────────────────────
     let currentY = finalY + 18;
 
+    const defaultQuoteTerms = [
+      '• Quotation Validity & Delivery',
+      'This quotation is valid for 14 days from the date of issue unless otherwise specified. Hardware delivery and software installation will be scheduled upon receipt of the 70% advance payment.',
+      '',
+      '• Payment Terms',
+      'Payments can be arranged as follows: firstly, you should pay 70% of the quoted amount before installation; after one week (7 days), the rest (30%) should be paid.',
+      'Annual Payment: Subscriptions must be renewed before expiration to avoid service disruption. There are no refunds for early cancellations.',
+      '',
+      '• Payment Methods & Bank Details',
+      'We accept bank transfers. Users are responsible for any transaction fees.',
+      'Account Name: B M A P K DE SILVA | Bank: Sampath Bank | Branch: Ratmalana Branch | Account No: 1018 5281 9432',
+      '',
+      '• ZKTeco Fingerprint Device',
+      'The software is compatible with ZKTeco Fingerprint Devices for member check-in and attendance tracking. Users are responsible for purchasing and maintaining their own ZKTeco devices. The Company provides integration support but is not responsible for hardware malfunctions or third-party technical issues.',
+      '',
+      '• Warranty & Post-Warranty Support',
+      'The warranty applies only to manufacturing defects and does not cover damages caused by misuse, improper installation, or external factors. Warranty claims must be submitted with proof of purchase and within the warranty period. After the warranty period, support and repairs will be provided with applicable replacement charges.',
+      '',
+      '• Service Usage, Data Privacy & Liability',
+      'The software is provided as-is. Unauthorized access, sharing, or modification is prohibited. User data is processed securely (Encrypted) and will not be shared without consent unless required by law. Seynex Technology is not responsible for any losses arising from software use.',
+      '',
+      '• Support, Confidentiality & Governing Law',
+      'Technical support is provided during standard business hours; out-of-warranty on-site visits may incur additional charges. Both parties agree to keep all pricing and technical details confidential. Governed by the laws of Sri Lanka.'
+    ].join('\n');
+
+    const defaultInvoiceTerms = [
+      '• Invoice Payment & Due Date',
+      'All payments must be made on or before the due date specified on this invoice. Late payments may result in service suspension or late payment fees.',
+      'Annual Subscriptions: Must be renewed prior to expiration to avoid service disruption. No refunds are issued for early cancellations.',
+      '',
+      '• Payment Methods & Bank Details',
+      'We accept bank transfers. Customers are responsible for any bank or transaction fees.',
+      'Account Name: B M A P K DE SILVA | Bank: Sampath Bank | Branch: Ratmalana Branch | Account No: 1018 5281 9432',
+      '',
+      '• Warranty & Replacement Charges',
+      'Hardware warranty applies strictly to manufacturing defects within the warranty period with proof of purchase. After the warranty period, support and repairs will be provided with applicable replacement charges.',
+      '',
+      '• Service Usage, Data Privacy & Liability',
+      'Unauthorized access, sharing, or modification of the software is prohibited. User data is processed securely (Encrypted). Seynex Technology is not liable for any indirect or consequential losses arising from software use.',
+      '',
+      '• Termination & Governing Law',
+      'Non-compliance with payment or service terms may result in service suspension. Governed by the laws of Sri Lanka.'
+    ].join('\n');
+
     const unifiedTermsText = documentData?.agreementTerms || documentData?.paymentTerms || (
       isInvoice
-        ? 'Payment is due by the specified due date via bank transfer or approved payment gateway.'
-        : (savedConfig?.quotePaymentTerms || '1. Validity: 14 days from date of issue.\n2. Payment Terms: 70% before installation; balance 30% after 7 days.')
+        ? (savedConfig?.invoicePaymentTerms || defaultInvoiceTerms)
+        : (savedConfig?.quotePaymentTerms || defaultQuoteTerms)
     );
 
-    if (unifiedTermsText) {
-      const splitTerms = doc.splitTextToSize(unifiedTermsText, 180);
-      const requiredSpace = 8 + (splitTerms.length * 4.2);
-
-      if (!isInvoice || currentY + requiredSpace > pageHeight - 52) {
+    if (documentData?.specialNotes) {
+      if (currentY + 24 > pageHeight - 40) {
         doc.addPage();
         currentY = 20;
       }
-
       doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-      doc.text(documentData?.agreementTerms ? 'Service Agreement & Terms:' : 'Payment Terms & Validity:', 14, currentY);
-
+      doc.text('Special Notes:', 14, currentY);
       currentY += 5.5;
+      const splitNotes = doc.splitTextToSize(String(documentData.specialNotes), 180);
       doc.setFontSize(8.5);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
+      doc.setTextColor(90, 90, 90);
+      doc.text(splitNotes, 14, currentY);
+      currentY += (splitNotes.length * 4.2) + 6;
+    }
+
+    if (unifiedTermsText) {
+      doc.addPage();
+      currentY = 20;
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+      doc.text(isInvoice ? 'Invoice Terms & Conditions:' : 'Quotation Terms & Conditions:', 14, currentY);
+
+      currentY += 6.5;
+      const splitTerms = doc.splitTextToSize(unifiedTermsText, 180);
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(90, 90, 90);
       doc.text(splitTerms, 14, currentY);
       currentY += (splitTerms.length * 4.2) + 6;
     }
