@@ -10,10 +10,11 @@ export default async function handler(request, response) {
 
   if (process.env.NODE_ENV === 'production') {
     const hasBearer = incomingAuth.startsWith('Bearer ');
+    const hasBasicWithApiKey = incomingAuth.startsWith('Basic ') && Boolean(apiKeyHeader);
     const proxySecret = process.env.ETECHNO_PROXY_SECRET;
     const hasValidProxySecret = Boolean(proxySecret && request.headers['x-proxy-secret'] === proxySecret);
 
-    if (!hasBearer && !hasValidProxySecret) {
+    if (!hasBearer && !hasValidProxySecret && !hasBasicWithApiKey) {
       return response.status(401).json({
         ok: false,
         code: 'UNAUTHORIZED',
