@@ -74,6 +74,21 @@ export default function CloudPushPortal() {
   const [newDeviceLabel, setNewDeviceLabel] = useState('');
   const [pingingSn, setPingingSn] = useState(null);
   const [devicePingResults, setDevicePingResults] = useState({});
+  const [deviceStatusLogs, setDeviceStatusLogs] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('seynex_device_status_logs') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('seynex_device_status_logs', JSON.stringify(deviceStatusLogs));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [deviceStatusLogs]);
 
   // Active Month Inclusions & Command Guardrails State
   const [includedMonths, setIncludedMonths] = useState({});
@@ -633,6 +648,14 @@ export default function CloudPushPortal() {
         }
       }));
 
+      setDeviceStatusLogs(prev => [{
+        id: `${Date.now()}_${sn}`,
+        sn,
+        status: isOnline ? 'Online' : 'Offline',
+        message: res?.message || (isOnline ? 'Online via eTechno Push Gateway' : 'Offline / Route Not Found'),
+        timestamp: new Date().toLocaleString()
+      }, ...prev].slice(0, 50));
+
       setDeviceSerials(prev => prev.map(d => d.sn === sn ? {
         ...d,
         status: isOnline ? 'online' : 'offline',
@@ -654,6 +677,14 @@ export default function CloudPushPortal() {
           timestamp: new Date().toLocaleTimeString()
         }
       }));
+
+      setDeviceStatusLogs(prev => [{
+        id: `${Date.now()}_${sn}`,
+        sn,
+        status: 'Offline',
+        message: err.message || 'Connection failed',
+        timestamp: new Date().toLocaleString()
+      }, ...prev].slice(0, 50));
       setDeviceSerials(prev => prev.map(d => d.sn === sn ? {
         ...d,
         status: 'offline',
@@ -2382,6 +2413,65 @@ export default function CloudPushPortal() {
                     );
                   })}
                 </div>
+
+                {deviceStatusLogs.length > 0 && (
+                  <div style={{ marginTop: '14px', padding: '12px 14px', borderRadius: '12px', background: 'var(--bg-secondary)', border: '1px solid var(--panel-border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+                        Device Online / Offline Status Log ({deviceStatusLogs.length})
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => setDeviceStatusLogs([])}
+                        style={{ padding: '2px 8px', fontSize: '0.7rem' }}
+                      >
+                        Clear Log
+                      </button>
+                    </div>
+                    <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {deviceStatusLogs.map(log => (
+                        <div
+                          key={log.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            padding: '6px 10px',
+                            borderRadius: '8px',
+                            background: 'rgba(255,255,255,0.02)',
+                            border: '1px solid var(--panel-border)',
+                            fontSize: '0.74rem'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <span style={{
+                              padding: '2px 7px',
+                              borderRadius: '6px',
+                              fontWeight: 800,
+                              fontSize: '0.68rem',
+                              background: log.status === 'Online' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                              color: log.status === 'Online' ? '#10b981' : '#f59e0b',
+                              flexShrink: 0
+                            }}>
+                              {log.status}
+                            </span>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--text-primary)', flexShrink: 0 }}>
+                              {log.sn}
+                            </span>
+                            <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {log.message}
+                            </span>
+                          </div>
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem', flexShrink: 0 }}>
+                            {log.timestamp}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Trend Chart */}
