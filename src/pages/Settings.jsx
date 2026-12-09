@@ -306,12 +306,12 @@ const Settings = () => {
       {/* TOP TAB NAVIGATION BAR */}
       <div className="glass-panel flex flex-wrap gap-2 mb-8" style={{ padding: '8px 12px' }}>
         {[
-          { id: 'users', label: 'User Management', icon: <Users size={16} /> },
-          { id: 'modules', label: 'Module Feature Controls', icon: <Sliders size={16} /> },
-          { id: 'cloud', label: 'Multi-Database & Cloud Sync', icon: <Database size={16} /> },
-          { id: 'company', label: 'Corporate Identity', icon: <Building2 size={16} /> },
-          { id: 'sms', label: 'SMS & Messaging API', icon: <MessageSquare size={16} /> },
-          { id: 'bank', label: 'Bank & Payments', icon: <CreditCard size={16} /> }
+          { id: 'company', label: 'Company & Branding', icon: <Building2 size={16} /> },
+          { id: 'bank', label: 'Billing, Bank & Terms', icon: <CreditCard size={16} /> },
+          { id: 'sms', label: 'SMS & Automation', icon: <MessageSquare size={16} /> },
+          { id: 'users', label: 'Users & Roles', icon: <Users size={16} /> },
+          { id: 'modules', label: 'Module Controls', icon: <Sliders size={16} /> },
+          { id: 'cloud', label: 'Cloud & Database', icon: <Database size={16} /> }
         ].map(tab => (
           <button
             key={tab.id}

@@ -628,7 +628,8 @@ export default function CloudPushPortal() {
         [sn]: {
           online: isOnline,
           message: res?.message || (isOnline ? 'Online via eTechno Push Gateway' : 'Offline / Route Not Found'),
-          timestamp: new Date().toLocaleTimeString()
+          timestamp: new Date().toLocaleTimeString(),
+          terminalInfo: res || null
         }
       }));
 
@@ -2344,6 +2345,14 @@ export default function CloudPushPortal() {
                             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {dev.label || (dev.role === 'IN' ? 'Entrance Device' : dev.role === 'OUT' ? 'Exit Device' : 'Two-Way Terminal')}
                             </div>
+                            {pingStatus && (
+                              <div style={{ fontSize: '0.7rem', color: pingStatus.online ? '#10b981' : '#f59e0b', marginTop: '2px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                                <span>{pingStatus.message}</span>
+                                {pingStatus.timestamp && <span style={{ color: 'var(--text-muted)' }}>• {pingStatus.timestamp}</span>}
+                                {pingStatus.terminalInfo?.Status && <span style={{ color: 'var(--text-muted)' }}>• HTTP {pingStatus.terminalInfo.Status}</span>}
+                                {pingStatus.terminalInfo?.IPAddress && <span style={{ color: 'var(--text-muted)' }}>• IP: {pingStatus.terminalInfo.IPAddress}</span>}
+                              </div>
+                            )}
                           </div>
                         </div>
 

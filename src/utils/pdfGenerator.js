@@ -592,6 +592,13 @@ export const generateDocumentPDF = (type, documentData, items) => {
         lineWidth: { bottom: 0.2 }
       },
       didParseCell: (data) => {
+        if (data.section === 'head') {
+          if (data.column.index === 3 || data.column.index === 5) {
+            data.cell.styles.halign = 'right';
+          } else if (data.column.index === 4) {
+            data.cell.styles.halign = 'center';
+          }
+        }
         if (data.section === 'body') {
           const isChild = childRowIndices.has(data.row.index);
           if (isChild) {
