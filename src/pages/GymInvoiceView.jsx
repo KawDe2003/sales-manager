@@ -81,6 +81,7 @@ export default function GymInvoiceView() {
     const doc = buildPdfDoc();
     const url = doc.output('bloburl');
     setPdfUrl(url);
+    doc.save(`${data.inv}_${data.gym.replace(/\s+/g, '_')}.pdf`);
   }, [data]);
 
   const handleDownloadPdf = () => {
