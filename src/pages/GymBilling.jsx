@@ -17,6 +17,10 @@ const NAME_STORAGE_KEY = 'gym_billing_names';
 const ADDRESS_STORAGE_KEY = 'gym_billing_addresses';
 const PAYMENT_STATUS_KEY = 'gym_billing_payment_status';
 const SMS_TEMPLATE_KEY = 'gym_billing_sms_template';
+const AUTO_SCHEDULE_KEY = 'gym_billing_auto_schedule';
+const INITIATE_DATES_KEY = 'gym_billing_initiate_dates';
+const SEND_TIMES_KEY = 'gym_billing_send_times';
+const SMS_ENABLED_KEY = 'gym_billing_sms_enabled';
 const DEFAULT_SMS_TEMPLATE =
   'Dear {gymName}, your {cycle} Gym System bill is LKR {amount} ({members} active members + {trainers} active trainers = {users} active users). View & pay: {link}';
 
@@ -95,6 +99,34 @@ export default function GymBilling() {
   const [smsTemplate, setSmsTemplate] = useState(() => {
     return localStorage.getItem(SMS_TEMPLATE_KEY) || DEFAULT_SMS_TEMPLATE;
   });
+  const [autoSchedule, setAutoSchedule] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(AUTO_SCHEDULE_KEY) || '{"enabled":true,"day":1,"time":"08:30","startDate":""}');
+    } catch {
+      return { enabled: true, day: 1, time: '08:30', startDate: '' };
+    }
+  });
+  const [initiateDates, setInitiateDates] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(INITIATE_DATES_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [sendTimes, setSendTimes] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SEND_TIMES_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [smsEnabledMap, setSmsEnabledMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SMS_ENABLED_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
   const [invoiceGym, setInvoiceGym] = useState(null);
   const [invoiceMode, setInvoiceMode] = useState('monthly');
   const [invoiceStart, setInvoiceStart] = useState(() => new Date().toISOString().slice(0, 10));
@@ -171,6 +203,31 @@ export default function GymBilling() {
   const handleSmsTemplateChange = (tpl) => {
     setSmsTemplate(tpl);
     localStorage.setItem(SMS_TEMPLATE_KEY, tpl);
+  };
+
+  const handleAutoScheduleChange = (patch) => {
+    const next = { ...autoSchedule, ...patch };
+    setAutoSchedule(next);
+    localStorage.setItem(AUTO_SCHEDULE_KEY, JSON.stringify(next));
+  };
+
+  const handleInitiateDateChange = (gymId, date) => {
+    const next = { ...initiateDates, [gymId]: date };
+    setInitiateDates(next);
+    localStorage.setItem(INITIATE_DATES_KEY, JSON.stringify(next));
+  };
+
+  const handleSendTimeChange = (gymId, time) => {
+    const next = { ...sendTimes, [gymId]: time };
+    setSendTimes(next);
+    localStorage.setItem(SEND_TIMES_KEY, JSON.stringify(next));
+  };
+
+  const isSmsEnabled = (gymId) => smsEnabledMap[gymId] !== false;
+  const handleSmsEnabledChange = (gymId, enabled) => {
+    const next = { ...smsEnabledMap, [gymId]: enabled };
+    setSmsEnabledMap(next);
+    localStorage.setItem(SMS_ENABLED_KEY, JSON.stringify(next));
   };
 
   const getPaymentStatus = (gymId) => paymentStatuses[gymId] || 'unpaid';
@@ -484,6 +541,10 @@ export default function GymBilling() {
   };
 
   const handleSendSms = async (gym) => {
+    if (!isSmsEnabled(gym.gymId)) {
+      (showNotification || showToast)?.(`SMS sending is disabled for ${getName(gym)}.`, 'error');
+      return;
+    }
     if (!gym.activeUsers || gym.activeUsers <= 0) {
       (showNotification || showToast)?.(`Cannot send SMS to ${getName(gym)}: active user count is 0.`, 'error');
       return;
@@ -553,7 +614,7 @@ export default function GymBilling() {
 
   const handleSendAllSms = async () => {
     const eligible = gyms.filter(
-      (g) => (g.activeUsers || 0) > 0 && String(getPhone(g) || '').replace(/\D/g, '').length >= 9
+      (g) => isSmsEnabled(g.gymId) && (g.activeUsers || 0) > 0 && String(getPhone(g) || '').replace(/\D/g, '').length >= 9
     );
     if (eligible.length === 0) {
       (showNotification || showToast)?.('No gyms with active users and valid phone numbers found.', 'error');
@@ -857,7 +918,7 @@ export default function GymBilling() {
                     style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
                   <div>
                     <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Owner Mobile (SMS)</label>
                     <input
@@ -892,6 +953,57 @@ export default function GymBilling() {
                       <option value="unpaid">Unpaid</option>
                       <option value="paid">Paid</option>
                     </select>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', alignItems: 'end' }}>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>SMS Initiate Date</label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={initiateDates[selectedGym.gymId] || ''}
+                      onChange={(e) => handleInitiateDateChange(selectedGym.gymId, e.target.value)}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>SMS Send Time</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      value={sendTimes[selectedGym.gymId] || autoSchedule.time || '08:30'}
+                      onChange={(e) => handleSendTimeChange(selectedGym.gymId, e.target.value)}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
+                    />
+                  </div>
+                  <div
+                    onClick={() => handleSmsEnabledChange(selectedGym.gymId, !isSmsEnabled(selectedGym.gymId))}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', cursor: 'pointer', fontSize: '13px', fontWeight: 600, userSelect: 'none' }}
+                  >
+                    <span>SMS Sending</span>
+                    <div
+                      style={{
+                        width: '40px',
+                        height: '22px',
+                        borderRadius: '999px',
+                        background: isSmsEnabled(selectedGym.gymId) ? '#22c55e' : '#475569',
+                        position: 'relative',
+                        transition: 'background 0.2s ease',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '18px',
+                          height: '18px',
+                          borderRadius: '50%',
+                          background: '#fff',
+                          position: 'absolute',
+                          top: '2px',
+                          left: isSmsEnabled(selectedGym.gymId) ? '20px' : '2px',
+                          transition: 'left 0.2s ease',
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1054,6 +1166,63 @@ export default function GymBilling() {
                 />
                 <div style={{ fontSize: '11px', opacity: 0.65, marginTop: '4px' }}>
                   Placeholders: {'{gymName}'}, {'{amount}'}, {'{members}'}, {'{trainers}'}, {'{users}'}, {'{cycle}'}, {'{link}'}
+                </div>
+              </div>
+              <div style={{ borderTop: '1px solid var(--border-color, #334155)', paddingTop: '12px' }}>
+                <div
+                  onClick={() => handleAutoScheduleChange({ enabled: !autoSchedule.enabled })}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', cursor: 'pointer', userSelect: 'none' }}
+                >
+                  <span className="form-label" style={{ fontSize: '12px', fontWeight: 600, margin: 0 }}>
+                    Monthly Auto-Send Schedule
+                  </span>
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '22px',
+                      borderRadius: '999px',
+                      background: autoSchedule.enabled ? '#22c55e' : '#475569',
+                      position: 'relative',
+                      transition: 'background 0.2s ease',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '18px',
+                        height: '18px',
+                        borderRadius: '50%',
+                        background: '#fff',
+                        position: 'absolute',
+                        top: '2px',
+                        left: autoSchedule.enabled ? '20px' : '2px',
+                        transition: 'left 0.2s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '11px', opacity: 0.75, display: 'block', marginBottom: '4px' }}>Day of Month</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="28"
+                      className="form-input"
+                      value={autoSchedule.day}
+                      onChange={(e) => handleAutoScheduleChange({ day: Math.min(28, Math.max(1, Number(e.target.value) || 1)) })}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label" style={{ fontSize: '11px', opacity: 0.75, display: 'block', marginBottom: '4px' }}>Send Time</label>
+                    <input
+                      type="time"
+                      className="form-input"
+                      value={autoSchedule.time}
+                      onChange={(e) => handleAutoScheduleChange({ time: e.target.value })}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

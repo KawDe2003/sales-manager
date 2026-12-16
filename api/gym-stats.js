@@ -15,7 +15,7 @@ export default async function handler(request, response) {
     await client.connect();
 
     const gymsResult = await client.query(
-      'SELECT "gymId", name, subdomain, address, phone, "membershipFee", "terminalSerial", "smsApiKey", "createdAt" FROM public."Gym" WHERE subdomain NOT IN (\'dev\', \'admin\') ORDER BY "gymId" ASC'
+      'SELECT "gymId", name, subdomain, address, phone, "membershipFee", "terminalSerial", "smsApiKey", "createdAt" FROM public."Gym" WHERE subdomain <> \'admin\' ORDER BY "gymId" ASC'
     );
 
     const terminalsResult = await client.query(
