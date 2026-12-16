@@ -483,6 +483,10 @@ export default function GymBilling() {
   };
 
   const handleSendSms = async (gym) => {
+    if (!gym.activeUsers || gym.activeUsers <= 0) {
+      (showNotification || showToast)?.(`Cannot send SMS to ${getName(gym)}: active user count is 0.`, 'error');
+      return;
+    }
     const rawPhone = getPhone(gym);
     if (!rawPhone || String(rawPhone).replace(/\D/g, '').length < 9) {
       (showNotification || showToast)?.('Please enter a valid 10-digit mobile number (07XXXXXXXX) for this gym.', 'error');

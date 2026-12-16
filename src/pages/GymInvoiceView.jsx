@@ -37,43 +37,122 @@ export default function GymInvoiceView() {
   const [pdfUrl, setPdfUrl] = useState('');
 
   const buildPdfDoc = () => {
+    let cfg = {};
+    try {
+      cfg = JSON.parse(localStorage.getItem('gym_sms_config') || '{}');
+    } catch {}
+    const companyName = cfg.companyName || 'Seynex Technology';
+    const companyAddress = cfg.companyAddress || 'No 680/1B, Sapugaskanda Road, Kelaniya';
+    const companyEmail = cfg.companyEmail || 'seynextech@gmail.com';
+    const companyPhone = cfg.companyPhone || '0728408880';
+    const bankDetails = cfg.bankDetails || 'Bank: Sampath Bank PLC | Branch: Ratmalana Branch | A/C Name: B M A P K DE SILVA | Account No: 1018 5281 9432';
+
     const doc = new jsPDF();
-    doc.setFillColor(30, 35, 48);
-    doc.rect(0, 0, 210, 34, 'F');
-    doc.setTextColor(255, 255, 255);
+    // Brand Box
+    doc.setFillColor(15, 23, 42);
+    doc.rect(14, 14, 24, 24, 'F');
+    doc.setTextColor(250, 204, 21);
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'bold');
+    doc.text('Seynex', 26, 28, { align: 'center' });
+
+    // Company Info
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(14);
+    doc.text(companyName, 44, 20);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(companyAddress, 44, 26);
+    doc.text(`Email: ${companyEmail} | Phone: ${companyPhone}`, 44, 32);
+
+    // Right Invoice Title
+    doc.setTextColor(15, 23, 42);
+    doc.setFont(undefined, 'bold');
     doc.setFontSize(20);
-    doc.text('Seynex Enterprises', 14, 16);
-    doc.setFontSize(10);
-    doc.text('Gym Management System — Subscription Invoice', 14, 24);
-    doc.setFontSize(18);
-    doc.text('INVOICE', 196, 18, { align: 'right' });
+    doc.text('INVOICE', 196, 22, { align: 'right' });
+    doc.setFontSize(9);
+    doc.text(`Invoice #: ${data.inv}`, 196, 29, { align: 'right' });
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Date: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}`, 196, 35, { align: 'right' });
 
-    doc.setTextColor(30, 35, 48);
+    // Divider
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, 43, 196, 43);
+
+    // Bill To Box
+    doc.setFillColor(248, 250, 252);
+    doc.rect(14, 49, 95, 26, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(14, 49, 95, 26, 'S');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('BILL TO:', 18, 55);
     doc.setFontSize(10);
     doc.setFont(undefined, 'bold');
-    doc.text('BILL TO:', 14, 46);
+    doc.setTextColor(15, 23, 42);
+    doc.text(data.gym, 18, 61);
     doc.setFont(undefined, 'normal');
-    doc.text(data.gym, 14, 52);
-    doc.text(`Gym ID: #${data.id}`, 14, 58);
-    doc.text(`Address: ${data.addr}`, 14, 64);
-    doc.text(`Phone: ${data.phone}`, 14, 70);
-
-    doc.setFont(undefined, 'bold');
-    doc.text(`Invoice #: ${data.inv}`, 196, 46, { align: 'right' });
-    doc.setFont(undefined, 'normal');
-    doc.text(`Period: ${data.cycle === 'annual' ? 'Annual (12 Months)' : 'Monthly (1 Month)'}`, 196, 52, { align: 'right' });
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`ID: #${data.id} • ${data.addr}`, 18, 67);
+    doc.text(`Tel: ${data.phone}`, 18, 72);
 
     autoTable(doc, {
-      startY: 78,
-      head: [['Description', 'Count', 'Monthly Rate', 'Months', 'Amount (LKR)']],
+      startY: 84,
+      head: [['#', 'Item / Deliverable', 'Description', 'Unit Price', 'Qty', 'Line Total']],
       body: [
-        ['Active Gym Members (Non-Expired)', String(data.members), `Rs. ${data.rate.toLocaleString()}`, String(data.months), `Rs. ${data.membersTotal.toLocaleString()}`],
-        ['Active Gym Trainers (Non-Pending)', String(data.trainers), `Rs. ${data.rate.toLocaleString()}`, String(data.months), `Rs. ${data.trainersTotal.toLocaleString()}`],
+        [
+          '1',
+          'Active Gym Members',
+          `Non-Expired • ${data.cycle === 'annual' ? 'Annual (12 Mo)' : 'Monthly (1 Mo)'}`,
+          `LKR ${(data.rate * data.months).toLocaleString()}`,
+          String(data.members),
+          `LKR ${data.membersTotal.toLocaleString()}`,
+        ],
+        [
+          '2',
+          'Active Gym Trainers',
+          `Non-Pending • ${data.cycle === 'annual' ? 'Annual (12 Mo)' : 'Monthly (1 Mo)'}`,
+          `LKR ${(data.rate * data.months).toLocaleString()}`,
+          String(data.trainers),
+          `LKR ${data.trainersTotal.toLocaleString()}`,
+        ],
       ],
-      foot: [['TOTAL DUE', `${data.members + data.trainers} Users`, '', `${data.months} ${data.months === 1 ? 'Month' : 'Months'}`, `Rs. ${data.total.toLocaleString()}`]],
-      headStyles: { fillColor: [30, 35, 48], textColor: [255, 255, 255], fontSize: 9 },
-      footStyles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold', fontSize: 10 },
+      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8.5 },
+      bodyStyles: { fontSize: 8.5, textColor: [30, 41, 59] },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        3: { halign: 'right' },
+        4: { halign: 'center' },
+        5: { halign: 'right', fontStyle: 'bold' },
+      },
     });
+
+    const finalY = doc.lastAutoTable?.finalY || 130;
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Subtotal:', 150, finalY + 12, { align: 'right' });
+    doc.setTextColor(15, 23, 42);
+    doc.text(`LKR ${data.total.toLocaleString()}`, 196, finalY + 12, { align: 'right' });
+
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(12);
+    doc.text('Total Invoice:', 150, finalY + 21, { align: 'right' });
+    doc.text(`LKR ${data.total.toLocaleString()}`, 196, finalY + 21, { align: 'right' });
+
+    // Payment Bank Details
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('PAYMENT BANK DETAILS:', 14, finalY + 38);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(71, 85, 105);
+    doc.text(bankDetails, 14, finalY + 44, { maxWidth: 182 });
+
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`${companyName} • Thank you for your business!`, 14, 285);
     return doc;
   };
 
