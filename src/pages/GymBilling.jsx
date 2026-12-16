@@ -21,6 +21,7 @@ const AUTO_SCHEDULE_KEY = 'gym_billing_auto_schedule';
 const INITIATE_DATES_KEY = 'gym_billing_initiate_dates';
 const SEND_TIMES_KEY = 'gym_billing_send_times';
 const SMS_ENABLED_KEY = 'gym_billing_sms_enabled';
+const CUSTOM_SMS_KEY = 'gym_billing_custom_sms';
 const DEFAULT_SMS_TEMPLATE =
   'Dear {gymName}, your {cycle} Gym System bill is LKR {amount} ({members} active members + {trainers} active trainers = {users} active users). View & pay: {link}';
 
@@ -127,6 +128,13 @@ export default function GymBilling() {
       return {};
     }
   });
+  const [customSmsMap, setCustomSmsMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CUSTOM_SMS_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
   const [invoiceGym, setInvoiceGym] = useState(null);
   const [invoiceMode, setInvoiceMode] = useState('monthly');
   const [invoiceStart, setInvoiceStart] = useState(() => new Date().toISOString().slice(0, 10));
@@ -156,6 +164,42 @@ export default function GymBilling() {
   useEffect(() => {
     fetchGyms();
   }, []);
+
+  // Automatic SMS scheduler: checks every 30s if any gym's Initiate Date + Send Time has been reached
+  useEffect(() => {
+    if (!gyms.length) return;
+
+    const checkAndSend = async () => {
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      let sentLog = {};
+      try {
+        sentLog = JSON.parse(localStorage.getItem('gym_billing_auto_sent_log') || '{}');
+      } catch {}
+
+      for (const gym of gyms) {
+        const initDate = initiateDates[gym.gymId];
+        if (!initDate || initDate !== today) continue;
+        if (!isSmsEnabled(gym.gymId) || (gym.activeUsers || 0) <= 0) continue;
+
+        const targetTime = sendTimes[gym.gymId] || autoSchedule.time || '08:30';
+        const logKey = `${gym.gymId}_${today}_${targetTime}`;
+        if (sentLog[logKey]) continue;
+
+        if (nowHHMM >= targetTime) {
+          sentLog[logKey] = true;
+          localStorage.setItem('gym_billing_auto_sent_log', JSON.stringify(sentLog));
+          await handleSendSms(gym);
+        }
+      }
+    };
+
+    checkAndSend();
+    const timer = setInterval(checkAndSend, 30000);
+    return () => clearInterval(timer);
+  }, [gyms, autoSchedule, initiateDates, sendTimes, smsEnabledMap]);
 
   const handleRateChange = (val) => {
     const num = Math.max(0, Number(val) || 0);
@@ -228,6 +272,12 @@ export default function GymBilling() {
     const next = { ...smsEnabledMap, [gymId]: enabled };
     setSmsEnabledMap(next);
     localStorage.setItem(SMS_ENABLED_KEY, JSON.stringify(next));
+  };
+
+  const handleCustomSmsChange = (gymId, text) => {
+    const next = { ...customSmsMap, [gymId]: text };
+    setCustomSmsMap(next);
+    localStorage.setItem(CUSTOM_SMS_KEY, JSON.stringify(next));
   };
 
   const getPaymentStatus = (gymId) => paymentStatuses[gymId] || 'unpaid';
@@ -580,7 +630,8 @@ export default function GymBilling() {
       localStorage.setItem('gym_short_invoices', JSON.stringify(existing));
     } catch {}
     const billLink = `${window.location.origin}/i/${shortCode}`;
-    const message = (smsTemplate || DEFAULT_SMS_TEMPLATE)
+    const templateToUse = customSmsMap[gym.gymId] || smsTemplate || DEFAULT_SMS_TEMPLATE;
+    const message = templateToUse
       .replace(/\{gymName\}/g, gymName)
       .replace(/\{amount\}/g, amount.toLocaleString())
       .replace(/\{members\}/g, String(gym.activeMembers || 0))
@@ -1006,6 +1057,18 @@ export default function GymBilling() {
                     </div>
                   </div>
                 </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                    Custom SMS Message (for {getName(selectedGym)})
+                  </label>
+                  <textarea
+                    rows={3}
+                    className="form-input"
+                    value={customSmsMap[selectedGym.gymId] ?? smsTemplate}
+                    onChange={(e) => handleCustomSmsChange(selectedGym.gymId, e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit', fontSize: '12.5px' }}
+                  />
+                </div>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '14px', borderTop: '1px solid var(--border-color, #334155)' }}>
@@ -1166,63 +1229,6 @@ export default function GymBilling() {
                 />
                 <div style={{ fontSize: '11px', opacity: 0.65, marginTop: '4px' }}>
                   Placeholders: {'{gymName}'}, {'{amount}'}, {'{members}'}, {'{trainers}'}, {'{users}'}, {'{cycle}'}, {'{link}'}
-                </div>
-              </div>
-              <div style={{ borderTop: '1px solid var(--border-color, #334155)', paddingTop: '12px' }}>
-                <div
-                  onClick={() => handleAutoScheduleChange({ enabled: !autoSchedule.enabled })}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', cursor: 'pointer', userSelect: 'none' }}
-                >
-                  <span className="form-label" style={{ fontSize: '12px', fontWeight: 600, margin: 0 }}>
-                    Monthly Auto-Send Schedule
-                  </span>
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '22px',
-                      borderRadius: '999px',
-                      background: autoSchedule.enabled ? '#22c55e' : '#475569',
-                      position: 'relative',
-                      transition: 'background 0.2s ease',
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '18px',
-                        height: '18px',
-                        borderRadius: '50%',
-                        background: '#fff',
-                        position: 'absolute',
-                        top: '2px',
-                        left: autoSchedule.enabled ? '20px' : '2px',
-                        transition: 'left 0.2s ease',
-                      }}
-                    />
-                  </div>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '11px', opacity: 0.75, display: 'block', marginBottom: '4px' }}>Day of Month</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="28"
-                      className="form-input"
-                      value={autoSchedule.day}
-                      onChange={(e) => handleAutoScheduleChange({ day: Math.min(28, Math.max(1, Number(e.target.value) || 1)) })}
-                      style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label" style={{ fontSize: '11px', opacity: 0.75, display: 'block', marginBottom: '4px' }}>Send Time</label>
-                    <input
-                      type="time"
-                      className="form-input"
-                      value={autoSchedule.time}
-                      onChange={(e) => handleAutoScheduleChange({ time: e.target.value })}
-                      style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid var(--border-color, #334155)', background: 'transparent', color: 'inherit' }}
-                    />
-                  </div>
                 </div>
               </div>
             </div>
