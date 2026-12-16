@@ -6,17 +6,12 @@ const client = new pg.Client({
 
 await client.connect();
 
-const gyms = await client.query('SELECT "gymId", name, subdomain FROM public."Gym" ORDER BY "gymId"');
-
-for (const g of gyms.rows) {
-  const schema = `gym_${g.subdomain}`;
-  try {
-    const m = await client.query(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE "isActive" = true) AS active FROM "${schema}"."Member"`);
-    const t = await client.query(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE "isPending" = false) AS not_pending FROM "${schema}"."Trainer"`);
-    console.log(`${g.name} (${schema}): Members total=${m.rows[0].total}, active=${m.rows[0].active} | Trainers total=${t.rows[0].total}, not_pending=${t.rows[0].not_pending}`);
-  } catch (e) {
-    console.log(`${g.name} (${schema}): ERROR ${e.message}`);
-  }
-}
+const r = await client.query(`
+  SELECT COUNT(DISTINCT m."memberId")::int AS active_non_expired
+  FROM "gym_targetfitness"."Member" m
+  JOIN "gym_targetfitness"."MemberPackage" mp ON mp."memberId" = m."memberId"
+  WHERE m."isActive" = true AND m."isPending" = false AND mp."expiresAt" >= NOW()
+`);
+console.log('active_non_expired:', r.rows[0]);
 
 await client.end();

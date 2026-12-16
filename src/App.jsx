@@ -40,6 +40,7 @@ const Features = lazy(() => import('./pages/Features'));
 const CloudPushPortal = lazy(() => import('./pages/CloudPushPortal'));
 const AutomationAgents = lazy(() => import('./pages/AutomationAgents'));
 const GymBilling = lazy(() => import('./pages/GymBilling'));
+const GymInvoiceView = lazy(() => import('./pages/GymInvoiceView'));
 
 // Smooth, non-flickering skeleton loader for page transitions
 const RouteSkeletonLoader = () => (
@@ -427,6 +428,8 @@ const AppContent = () => {
             <Route path="/pay" element={<CustomerPortal />} />
             <Route path="/pay/:phone" element={<CustomerPortal />} />
             <Route path="/pay/token/:shareToken" element={<CustomerPortal />} />
+            <Route path="/gym-invoice" element={<GymInvoiceView />} />
+            <Route path="/i/:code" element={<GymInvoiceView />} />
           </Routes>
         </Suspense>
       </div>

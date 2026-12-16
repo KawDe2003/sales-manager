@@ -509,6 +509,44 @@ const CustomerModal = ({ onClose, onSave, initialData, nextCustomerCode, custome
   const [newCustDeviceSn, setNewCustDeviceSn] = useState('');
   const [newCustDeviceRole, setNewCustDeviceRole] = useState('IN');
   const [newCustDeviceLabel, setNewCustDeviceLabel] = useState('');
+  const [railwayGyms, setRailwayGyms] = useState([]);
+  const [selectedRailwayGymId, setSelectedRailwayGymId] = useState(initialData?.railwayGymId ? String(initialData.railwayGymId) : '');
+
+  useEffect(() => {
+    fetch('/api/gym-stats')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok && Array.isArray(d.gyms)) setRailwayGyms(d.gyms);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSelectRailwayGym = (gymIdStr) => {
+    setSelectedRailwayGymId(gymIdStr);
+    const gym = railwayGyms.find((g) => String(g.gymId) === String(gymIdStr));
+    if (!gym) return;
+    const primarySn = gym.terminalSerial || gym.terminals?.[0]?.serial || '';
+    const mappedTerminals = (gym.terminals && gym.terminals.length > 0)
+      ? gym.terminals.map((t, idx) => ({
+          id: t.terminalId || `dev-${idx + 1}`,
+          sn: t.serial || primarySn,
+          role: idx === 0 ? 'IN' : 'OUT',
+          label: t.name || `Terminal ${idx + 1}`,
+        }))
+      : (primarySn ? [{ id: 'dev-1', sn: primarySn, role: 'IN', label: 'Primary Terminal' }] : []);
+
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || gym.name || '',
+      phone: prev.phone || gym.phone || '',
+      cloudPushEnabled: true,
+      deviceSerial: primarySn,
+      deviceSerials: mappedTerminals,
+      cloudPushApiKey: gym.smsApiKey || prev.cloudPushApiKey || '',
+      railwayGymId: gym.gymId,
+      railwaySubdomain: gym.subdomain,
+    }));
+  };
 
   const addCustDevice = () => {
     const sn = (newCustDeviceSn || '').trim().toUpperCase();
@@ -975,6 +1013,22 @@ const CustomerModal = ({ onClose, onSave, initialData, nextCustomerCode, custome
                   </div>
                 ) : (
                   <>
+                <div style={{ marginBottom: '14px' }}>
+                  <label className="form-label" style={{ fontSize: '0.78rem' }}>Select Gym Database (Railway DB — Auto-fills API Key &amp; Serial #)</label>
+                  <select
+                    className="form-input"
+                    style={{ height: '38px', fontSize: '0.84rem' }}
+                    value={selectedRailwayGymId}
+                    onChange={(e) => handleSelectRailwayGym(e.target.value)}
+                  >
+                    <option value="">-- Select a Gym from Railway DB --</option>
+                    {railwayGyms.map((g) => (
+                      <option key={g.gymId} value={g.gymId}>
+                        {g.name} ({g.subdomain}) — {g.activeUsers} active users
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                   <div>
                     <label className="form-label" style={{ fontSize: '0.78rem' }}>Push Account # (push_acc)</label>

@@ -1,9 +1,59 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+function gymStatsDevPlugin() {
+  return {
+    name: 'gym-stats-dev-api',
+    configureServer(server) {
+      server.middlewares.use('/api/gym-stats', async (req, res, next) => {
+        if (req.method !== 'GET') return next();
+        try {
+          const { default: handler } = await import('./api/gym-stats.js');
+          const mockRes = {
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
+      server.middlewares.use('/api/gym-users', async (req, res, next) => {
+        if (req.method !== 'GET') return next();
+        try {
+          const { default: handler } = await import('./api/gym-users.js');
+          const mockRes = {
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), gymStatsDevPlugin()],
   server: {
     proxy: {
       '/api/quicksend': {

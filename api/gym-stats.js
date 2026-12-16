@@ -15,8 +15,17 @@ export default async function handler(request, response) {
     await client.connect();
 
     const gymsResult = await client.query(
-      'SELECT "gymId", name, subdomain, phone, "membershipFee", "createdAt" FROM public."Gym" ORDER BY "gymId" ASC'
+      'SELECT "gymId", name, subdomain, address, phone, "membershipFee", "terminalSerial", "smsApiKey", "createdAt" FROM public."Gym" WHERE subdomain NOT IN (\'dev\', \'admin\') ORDER BY "gymId" ASC'
     );
+
+    const terminalsResult = await client.query(
+      'SELECT "terminalId", "gymId", name, serial FROM public."GymTerminal" ORDER BY "gymId" ASC'
+    );
+    const terminalsByGym = {};
+    for (const t of terminalsResult.rows) {
+      if (!terminalsByGym[t.gymId]) terminalsByGym[t.gymId] = [];
+      terminalsByGym[t.gymId].push(t);
+    }
 
     const gyms = [];
     for (const gym of gymsResult.rows) {
@@ -39,7 +48,13 @@ export default async function handler(request, response) {
       try {
         const [memberRes, trainerRes] = await Promise.all([
           client.query(
-            `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE "isActive" = true)::int AS active FROM "${schema}"."Member"`
+            `SELECT
+              (SELECT COUNT(*)::int FROM "${schema}"."Member") AS total,
+              (SELECT COUNT(DISTINCT m."memberId")::int
+               FROM "${schema}"."Member" m
+               JOIN "${schema}"."MemberPackage" mp ON mp."memberId" = m."memberId"
+               WHERE m."isActive" = true AND m."isPending" = false AND mp."expiresAt" >= NOW()
+              ) AS active`
           ),
           client.query(
             `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE "isPending" = false)::int AS active FROM "${schema}"."Trainer"`
@@ -55,8 +70,12 @@ export default async function handler(request, response) {
           gymId: gym.gymId,
           name: gym.name,
           subdomain,
+          address: gym.address || '',
           phone: gym.phone || '',
           membershipFee: gym.membershipFee ?? 0,
+          terminalSerial: gym.terminalSerial || terminalsByGym[gym.gymId]?.[0]?.serial || '',
+          smsApiKey: gym.smsApiKey || '',
+          terminals: terminalsByGym[gym.gymId] || [],
           createdAt: gym.createdAt,
           schema,
           activeMembers,
@@ -70,8 +89,12 @@ export default async function handler(request, response) {
           gymId: gym.gymId,
           name: gym.name,
           subdomain,
+          address: gym.address || '',
           phone: gym.phone || '',
           membershipFee: gym.membershipFee ?? 0,
+          terminalSerial: gym.terminalSerial || terminalsByGym[gym.gymId]?.[0]?.serial || '',
+          smsApiKey: gym.smsApiKey || '',
+          terminals: terminalsByGym[gym.gymId] || [],
           createdAt: gym.createdAt,
           schema,
           activeMembers: 0,
