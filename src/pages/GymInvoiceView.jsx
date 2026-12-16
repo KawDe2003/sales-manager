@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useSearchParams, useParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { FileDown, Dumbbell } from 'lucide-react';
+import { FileDown } from 'lucide-react';
 
 export default function GymInvoiceView() {
   const [params] = useSearchParams();
@@ -34,7 +34,9 @@ export default function GymInvoiceView() {
     return { gym, id, addr, phone, members, trainers, rate, cycle, months, inv, membersTotal, trainersTotal, total };
   }, [params, code]);
 
-  const handleDownloadPdf = () => {
+  const [pdfUrl, setPdfUrl] = useState('');
+
+  const buildPdfDoc = () => {
     const doc = new jsPDF();
     doc.setFillColor(30, 35, 48);
     doc.rect(0, 0, 210, 34, 'F');
@@ -72,60 +74,43 @@ export default function GymInvoiceView() {
       headStyles: { fillColor: [30, 35, 48], textColor: [255, 255, 255], fontSize: 9 },
       footStyles: { fillColor: [239, 246, 255], textColor: [30, 58, 138], fontStyle: 'bold', fontSize: 10 },
     });
+    return doc;
+  };
 
+  useEffect(() => {
+    const doc = buildPdfDoc();
+    const url = doc.output('bloburl');
+    setPdfUrl(url);
+  }, [data]);
+
+  const handleDownloadPdf = () => {
+    const doc = buildPdfDoc();
     doc.save(`${data.inv}_${data.gym.replace(/\s+/g, '_')}.pdf`);
   };
 
   return (
-    <div style={{ minHeight: '100vh', padding: '24px 16px', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', background: 'var(--bg-primary, #0f172a)', color: 'var(--text-primary, #f8fafc)' }}>
-      <div className="card" style={{ width: '100%', maxWidth: '640px', borderRadius: '16px', padding: '24px', border: '1px solid var(--border-color, rgba(148,163,184,0.2))' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '20px', fontWeight: 800 }}>
-              <Dumbbell size={22} />
-              {data.gym}
-            </div>
-            <div style={{ fontSize: '13px', opacity: 0.7, marginTop: '4px' }}>
-              Invoice #{data.inv} • Gym ID: #{data.id}
-            </div>
-            {data.addr !== 'N/A' && (
-              <div style={{ fontSize: '13px', opacity: 0.7 }}>{data.addr}</div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={handleDownloadPdf}
-            className="btn btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px' }}
-          >
-            <FileDown size={15} />
-            Download PDF
-          </button>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#0f172a', color: '#f8fafc' }}>
+      <div style={{ padding: '12px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(148,163,184,0.2)' }}>
+        <div style={{ fontWeight: 700, fontSize: '15px' }}>
+          {data.gym} — Invoice #{data.inv}
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', padding: '14px', borderRadius: '12px', background: 'rgba(148,163,184,0.08)', marginBottom: '18px' }}>
-          <div>
-            <div style={{ fontSize: '11px', opacity: 0.7 }}>Active Members</div>
-            <div style={{ fontSize: '20px', fontWeight: 700 }}>{data.members}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '11px', opacity: 0.7 }}>Active Trainers</div>
-            <div style={{ fontSize: '20px', fontWeight: 700 }}>{data.trainers}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '11px', opacity: 0.7 }}>{data.cycle === 'annual' ? 'Annual' : 'Monthly'} Total</div>
-            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary, #3b82f6)' }}>
-              LKR {data.total.toLocaleString()}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ fontSize: '13px', opacity: 0.8, lineHeight: 1.6 }}>
-          <div><strong>Billing Period:</strong> {data.cycle === 'annual' ? 'Annual (12 Months)' : 'Monthly (1 Month)'}</div>
-          <div><strong>Rate per Active User:</strong> LKR {data.rate.toLocaleString()} / month</div>
-          <div><strong>Total Active Users:</strong> {data.members + data.trainers} ({data.members} Members + {data.trainers} Trainers)</div>
-        </div>
+        <button
+          type="button"
+          onClick={handleDownloadPdf}
+          className="btn btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px' }}
+        >
+          <FileDown size={15} />
+          Download PDF
+        </button>
       </div>
+      {pdfUrl && (
+        <iframe
+          src={pdfUrl}
+          title="Invoice PDF"
+          style={{ flex: 1, width: '100%', minHeight: 'calc(100vh - 56px)', border: 'none' }}
+        />
+      )}
     </div>
   );
 }
