@@ -359,7 +359,7 @@ const AppContent = () => {
   }, [location.pathname]);
 
   const isPublicShareView = location.pathname.startsWith('/share');
-  const isCustomerPortal = location.pathname.startsWith('/portal') || location.pathname === '/pay' || location.pathname.startsWith('/pay/');
+  const isCustomerPortal = location.pathname.startsWith('/portal') || location.pathname === '/pay' || location.pathname.startsWith('/pay/') || location.pathname.startsWith('/gym-invoice') || location.pathname.startsWith('/i/');
   const isLoginPage = location.pathname.startsWith('/login');
 
   // Inactivity Timer
