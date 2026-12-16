@@ -78,6 +78,7 @@ export default function GymBilling() {
     }
   });
   const [sendingId, setSendingId] = useState(null);
+  const [sendingAll, setSendingAll] = useState(false);
   const [sentStatus, setSentStatus] = useState({});
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -550,6 +551,24 @@ export default function GymBilling() {
     }
   };
 
+  const handleSendAllSms = async () => {
+    const eligible = gyms.filter(
+      (g) => (g.activeUsers || 0) > 0 && String(getPhone(g) || '').replace(/\D/g, '').length >= 9
+    );
+    if (eligible.length === 0) {
+      (showNotification || showToast)?.('No gyms with active users and valid phone numbers found.', 'error');
+      return;
+    }
+    setSendingAll(true);
+    let sentCount = 0;
+    for (const gym of eligible) {
+      await handleSendSms(gym);
+      sentCount += 1;
+    }
+    setSendingAll(false);
+    (showNotification || showToast)?.(`Auto-sent SMS to ${sentCount} gym(s).`, 'success');
+  };
+
   return (
     <div style={{ padding: '24px 20px', maxWidth: '1400px', margin: '0 auto', width: '100%' }}>
       {/* Header */}
@@ -565,6 +584,16 @@ export default function GymBilling() {
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleSendAllSms}
+            disabled={loading || sendingAll || gyms.length === 0}
+            className="btn btn-primary"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', borderRadius: '10px', cursor: 'pointer' }}
+          >
+            <Send size={16} />
+            {sendingAll ? 'Sending All...' : 'Send All SMS'}
+          </button>
           <button
             type="button"
             onClick={() => setShowSettingsModal(true)}

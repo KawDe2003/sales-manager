@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/run-agents",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/gym-billing",
+      "schedule": "0 3 1 * *"
     }
   ],
   "headers": [
