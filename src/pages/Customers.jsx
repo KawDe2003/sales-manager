@@ -215,124 +215,21 @@ const Customers = () => {
               >
                 <div>
                   {/* Top Customer Code & Status */}
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-2">
-                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-primary)', background: 'rgba(99, 102, 241, 0.1)', padding: '2px 8px', borderRadius: '6px' }}>
-                        {displayCode}
-                      </span>
-                      {customer.leadSource && (
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                          <Compass size={11} /> {customer.leadSource}
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex justify-between items-start mb-2">
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--accent-primary)', background: 'rgba(99, 102, 241, 0.1)', padding: '2px 8px', borderRadius: '6px' }}>
+                      {displayCode}
+                    </span>
                     <span className={`badge ${customer.status === 'Active' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.68rem' }}>
                       {customer.status || 'Active'}
                     </span>
                   </div>
 
-                  {/* Customer Company & Name */}
-                  <h3 className="h3" style={{ fontSize: '1.2rem', marginBottom: '4px', wordBreak: 'break-word' }}>
+                  {/* Customer Gym Name & Owner Name Only */}
+                  <h3 className="h3" style={{ fontSize: '1.1rem', marginBottom: '4px', wordBreak: 'break-word' }}>
                     {customer.gymName || 'Unnamed Business'}
                   </h3>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
-                    Contact: <strong style={{ color: 'var(--text-primary)' }}>{customer.name || 'N/A'}</strong>
-                  </div>
-
-                  {/* Tags */}
-                  <div className="flex gap-1 flex-wrap mb-4">
-                    {Array.isArray(customer.tags) && customer.tags.length > 0 ? (
-                      customer.tags.map((t, idx) => (
-                        <span key={idx} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: 'var(--subtle-bg)', color: 'var(--text-secondary)', border: '1px solid var(--panel-border)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <Tag size={10} /> {t}
-                        </span>
-                      ))
-                    ) : customer.tag ? (
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: 'var(--subtle-bg)', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                        <Tag size={10} /> {customer.tag}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {/* Financial Stats Summary */}
-                  <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--subtle-bg)', marginBottom: '16px', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-                    <div>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 800 }}>Total Invoiced</div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        LKR {totalInvoiced.toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 800 }}>Outstanding</div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 800, color: outstanding > 0 ? 'var(--danger)' : 'var(--success)' }}>
-                        LKR {outstanding.toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Quick Contact Info */}
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
-                    <div style={{
-                      fontSize: '0.74rem',
-                      color: customer.address ? 'var(--text-primary)' : 'var(--text-muted)',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: customer.address ? 'rgba(99, 102, 241, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                      padding: '3px 8px',
-                      borderRadius: '6px',
-                      border: `1px solid ${customer.address ? 'rgba(99, 102, 241, 0.2)' : 'rgba(255, 255, 255, 0.05)'}`,
-                      width: 'fit-content',
-                      maxWidth: '100%'
-                    }}>
-                      <MapPin size={12} className={customer.address ? "text-accent" : "text-muted"} style={{ flexShrink: 0 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={customer.address || 'Address: None recorded'}>
-                        {customer.address ? customer.address : 'Address: None recorded'}
-                      </span>
-                    </div>
-                    {customer.phone && <div className="flex items-center gap-2"><Phone size={12} /> {customer.phone}</div>}
-                    {customer.email && <div className="flex items-center gap-2"><Mail size={12} /> {customer.email}</div>}
-                    {/* Subscription / Cloud Fee Badge */}
-                    <div style={{ marginTop: '4px' }}>
-                      {(() => {
-                        const bType = customer.billingType || (customer.renewalFrequency === 'One Time' || customer.renewalFrequency === 'None' || (!customer.annualFee && !customer.renewalDate) ? 'One-Time' : (customer.ratePerUserMonth && !customer.annualFee ? 'Monthly' : 'Annual'));
-                        if (bType === 'One-Time' || bType === 'None' || (!customer.annualFee && customer.annualFee !== 0 && !customer.renewalDate)) {
-                          return (
-                            <div className="flex items-center gap-2" style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 600 }}>
-                              <ShieldCheck size={13} style={{ color: '#94a3b8' }} />
-                              <span>One-Time Purchase (No Annual Cloud Fee)</span>
-                            </div>
-                          );
-                        }
-                        if (bType === 'Monthly') {
-                          return (
-                            <div className="flex items-center gap-2" style={{ color: '#38bdf8', fontSize: '0.75rem', fontWeight: 700 }}>
-                              <Clock size={13} />
-                              <span>Monthly Active-User Billing (LKR {customer.ratePerUserMonth || 100}/user)</span>
-                            </div>
-                          );
-                        }
-                        return (
-                          <div className="flex items-center gap-2" style={{ color: 'var(--accent-primary)', fontSize: '0.75rem', fontWeight: 700 }}>
-                            <Clock size={13} />
-                            <span>Annual Cloud: LKR {(Number(customer.annualFee) || 0).toLocaleString()}/yr {customer.renewalDate ? `· Renews ${new Date(customer.renewalDate).toLocaleDateString()}` : ''}</span>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Cloud Push Service Subscription Badge */}
-                    <div style={{ marginTop: '6px' }}>
-                      {customer.cloudPushEnabled !== false && (customer.cloudPushAcc || (customer.deviceSerials && customer.deviceSerials.length > 0)) ? (
-                        <span className="badge" style={{ fontSize: '0.72rem', background: 'rgba(99, 102, 241, 0.12)', color: 'var(--accent, #6366f1)', border: '1px solid rgba(99, 102, 241, 0.25)', display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: '6px' }}>
-                          <Cloud size={11} /> Cloud Push Active ({customer.deviceSerials?.length || (customer.deviceSerial ? 1 : 0)} Dev · Acc #{customer.cloudPushAcc || '—'})
-                        </span>
-                      ) : (
-                        <span className="badge badge-secondary" style={{ fontSize: '0.7rem', opacity: 0.65, display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 7px', borderRadius: '6px' }}>
-                          <Shield size={10} /> Standard Client (No Cloud Push)
-                        </span>
-                      )}
-                    </div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                    Owner: <strong style={{ color: 'var(--text-primary)' }}>{customer.name || 'N/A'}</strong>
                   </div>
                 </div>
 
