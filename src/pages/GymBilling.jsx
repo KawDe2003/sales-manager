@@ -6,7 +6,7 @@ import {
   Dumbbell, Users, UserCheck, RefreshCw, Send, CheckCircle2,
   AlertCircle, DollarSign, Building2, Cloud, FileDown, Settings2, X, Search, Trash2
 } from 'lucide-react';
-import { StoreContext } from '../context/StoreContext';
+import { StoreContext, getNextSequentialInvoiceNumber } from '../context/StoreContext';
 import { useAuth } from '../context/AuthContext';
 import DatePicker from '../components/DatePicker';
 
@@ -39,7 +39,7 @@ function formatPhoneForSms(raw) {
 
 export default function GymBilling() {
   const navigate = useNavigate();
-  const { showToast, showNotification, smsConfig, sendDirectSMS, addInvoice } = useContext(StoreContext);
+  const { showToast, showNotification, smsConfig, sendDirectSMS, addInvoice, invoices = [] } = useContext(StoreContext);
   const { session } = useAuth();
 
   const [gyms, setGyms] = useState([]);
@@ -342,9 +342,10 @@ export default function GymBilling() {
 
   const handleApproveAndTransfer = (entry) => {
     if (entry.transferred) return;
+    const salesInvNo = getNextSequentialInvoiceNumber(invoices, smsConfig);
     if (typeof addInvoice === 'function') {
       addInvoice({
-        invoiceNumber: entry.invNo,
+        invoiceNumber: salesInvNo,
         customerName: entry.gymName,
         customerPhone: entry.phone,
         customerAddress: entry.address,
@@ -361,17 +362,17 @@ export default function GymBilling() {
         ],
         subtotal: entry.amount,
         total: entry.amount,
-        notes: `Transferred from Gym System Billing (Gym ID: #${entry.gymId})`,
+        notes: `Transferred from Gym System Billing (Ref: ${entry.invNo}, Gym ID: #${entry.gymId})`,
       });
     }
     setInvoiceHistory((prev) => {
       const next = prev.map((item) =>
-        item.id === entry.id ? { ...item, status: 'Approved', transferred: true } : item
+        item.id === entry.id ? { ...item, status: 'Approved', transferred: true, salesInvNo } : item
       );
       localStorage.setItem(INVOICE_HISTORY_KEY, JSON.stringify(next));
       return next;
     });
-    (showNotification || showToast)?.(`Approved & transferred ${entry.invNo} to Sales Manager Invoices`, 'success');
+    (showNotification || showToast)?.(`Approved & transferred as ${salesInvNo} to Sales Manager Invoices`, 'success');
   };
 
   const getPaymentStatus = (gymId) => paymentStatuses[gymId] || 'unpaid';

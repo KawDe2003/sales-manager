@@ -4,6 +4,10 @@ const DEFAULT_RAILWAY_URL =
   'postgres://postgres:WrwvUZCNpLasUAuUjybGTrjDEvgByIKM@trolley.proxy.rlwy.net:37718/railway';
 
 export default async function handler(request, response) {
+  if (response.setHeader) {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Cache-Control', 'no-store');
+  }
   if (request.method !== 'GET') {
     return response.status(405).json({ ok: false, message: 'Method not allowed' });
   }
