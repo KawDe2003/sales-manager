@@ -2713,19 +2713,11 @@ export default function StoreContextProvider({ children }) {
           };
         });
 
-        // Merge any local offline customers that haven't synced yet
-        let localCustomers = [];
+        // Use Supabase as the single source of truth so deleted rows are never resurrected from localStorage
+        setCustomers(loadedCustomers);
         try {
-          localCustomers = JSON.parse(localStorage.getItem(`biz_data_${activeBusinessId}_customers`) || localStorage.getItem('gym_customers') || '[]');
-        } catch (e) {}
-        const remoteCustIds = new Set(loadedCustomers.map(c => c.id));
-        const unSyncedLocalCust = (Array.isArray(localCustomers) ? localCustomers : []).filter(lc => lc && lc.id && !remoteCustIds.has(lc.id));
-        const finalCustomers = [...loadedCustomers, ...unSyncedLocalCust];
-
-        setCustomers(finalCustomers);
-        try {
-          localStorage.setItem('gym_customers', JSON.stringify(finalCustomers));
-          localStorage.setItem(`biz_data_${activeBusinessId}_customers`, JSON.stringify(finalCustomers));
+          localStorage.setItem('gym_customers', JSON.stringify(loadedCustomers));
+          localStorage.setItem(`biz_data_${activeBusinessId}_customers`, JSON.stringify(loadedCustomers));
         } catch(e) {}
       }
 
@@ -3742,17 +3734,29 @@ export default function StoreContextProvider({ children }) {
 
   const deleteCustomer = async (id) => {
     const target = customers.find(c => c.id === id);
-    setCustomers(customers.filter(c => c.id !== id));
     try {
       setCloudSyncStatus('syncing');
-      await supabase.from('customers').delete().eq('id', toUuid(id));
+      const uuid = toUuid(id);
+      let { error } = await supabase.from('customers').delete().eq('id', uuid);
+      if (error && String(id) !== String(uuid)) {
+        const retry = await supabase.from('customers').delete().eq('id', id);
+        error = retry.error;
+      }
+      if (error) {
+        console.warn('[Supabase Sync] Delete customer error:', error);
+        setCloudSyncStatus('error');
+        showNotification(`Could not delete "${target?.gymName || 'Client'}" from DB: ${error.message}`, 'error');
+        return;
+      }
+      setCustomers(prev => prev.filter(c => c.id !== id));
       setCloudSyncStatus('synced');
       setLastSyncTime(new Date());
+      showNotification(`Client "${target?.gymName || 'Client'}" removed.`, 'info');
     } catch (e) {
       console.warn('[Supabase Sync] Delete customer error:', e);
       setCloudSyncStatus('error');
+      showNotification(`Could not delete "${target?.gymName || 'Client'}" from DB: ${e.message}`, 'error');
     }
-    showNotification(`Client "${target?.gymName || 'Client'}" removed.`, 'info');
   };
 
   const updateCustomer = (id, updatedData) => {

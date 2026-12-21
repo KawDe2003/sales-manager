@@ -678,9 +678,7 @@ const AppContent = () => {
             type="button"
             id="header-save-to-database-btn"
             onClick={async () => {
-              if (syncAllToCloud) {
-                await syncAllToCloud(false);
-              } else if (fetchCloudData) {
+              if (fetchCloudData) {
                 await fetchCloudData();
               }
             }}

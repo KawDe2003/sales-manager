@@ -86,7 +86,13 @@ const Customers = () => {
                        c.tag === tagFilter;
 
       return nameMatch && statusMatch && tagMatch;
-    });
+    }).sort((a, b) =>
+      String(a.code || a.customerCode || '').localeCompare(
+        String(b.code || b.customerCode || ''),
+        undefined,
+        { numeric: true, sensitivity: 'base' }
+      )
+    );
   }, [visibleCustomers, searchTerm, statusFilter, tagFilter]);
 
   const handleExport = () => {
@@ -173,7 +179,10 @@ const Customers = () => {
       </div>
 
       {/* Customers List Grid */}
-      <div className="customers-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div
+        className="customers-grid"
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '18px', width: '100%' }}
+      >
         {filteredCustomers.length === 0 ? (
           <div className="lg:col-span-3 glass-panel flex flex-col items-center justify-center" style={{ padding: '60px 20px', textAlign: 'center' }}>
             <User size={48} color="var(--text-muted)" style={{ opacity: 0.4, marginBottom: '16px' }} />
@@ -210,7 +219,8 @@ const Customers = () => {
                 className="glass-panel hover-lift customer-card" 
                 style={{ 
                   display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                  padding: '22px 20px', position: 'relative', borderLeft: `4px solid ${customer.status === 'Active' ? 'var(--success)' : 'var(--panel-border)'}`
+                  padding: '20px 18px', position: 'relative', minWidth: 0, overflow: 'hidden',
+                  borderLeft: `4px solid ${customer.status === 'Active' ? 'var(--success)' : 'var(--panel-border)'}`
                 }}
               >
                 <div>
@@ -234,7 +244,7 @@ const Customers = () => {
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="customer-card-actions pt-3 border-t border-panel flex items-center justify-between gap-2">
+                <div className="customer-card-actions pt-3 border-t border-panel flex items-center justify-between gap-2" style={{ flexWrap: 'wrap' }}>
                   <button 
                     type="button"
                     className="btn btn-secondary action-history-btn" 
