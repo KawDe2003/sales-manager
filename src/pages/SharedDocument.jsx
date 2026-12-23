@@ -1317,6 +1317,18 @@ const SharedDocument = () => {
             </div>
           </div>
 
+          {/* SPECIAL NOTE */}
+          {(docData?.specialNotes || docData?.notes) && (
+            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '16px', padding: '16px 20px', marginBottom: '20px' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#b45309', marginBottom: '6px' }}>
+                SPECIAL NOTE
+              </div>
+              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#78350f', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                {docData.specialNotes || docData.notes}
+              </div>
+            </div>
+          )}
+
           {/* BOTTOM TWO CARDS ROW (VALIDITY + ACCOUNT STATUS) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '24px', alignItems: 'stretch' }}>
             
