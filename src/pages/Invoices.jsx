@@ -206,7 +206,13 @@ Thank you for your business!`;
         dateMatch = d.getFullYear() === new Date().getFullYear();
       }
       return searchMatch && statusMatch && dateMatch;
-    });
+    }).sort((a, b) =>
+      String(a.invoiceNumber || a.invoice_number || '').localeCompare(
+        String(b.invoiceNumber || b.invoice_number || ''),
+        undefined,
+        { numeric: true, sensitivity: 'base' }
+      )
+    );
   };
 
   // Compute stats safely
