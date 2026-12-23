@@ -130,7 +130,7 @@ export const DEFAULT_APP_TEAM_MEMBERS = [
 // Bulletproof Sequential Numbering Helpers (guarantees zero duplicate invoice/quote numbers)
 export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
   const prefix = config.invoicePrefix || 'INV-';
-  const configuredStart = parseInt(config.nextInvoiceNumber || 1001, 10);
+  const configuredStart = parseInt(config.nextInvoiceNumber || 1, 10);
   
   let highestNum = configuredStart - 1;
   (invoices || []).forEach(inv => {
@@ -298,7 +298,7 @@ export default function StoreContextProvider({ children }) {
     sessionTimeout: 5,
     balance: 0,
     invoicePrefix: 'INV-',
-    nextInvoiceNumber: 2002,
+    nextInvoiceNumber: 1,
     quotePrefix: 'QT-',
     nextQuoteNumber: 2002,
     debtorNudgeTemplate: 'Hi {name},\nFriendly reminder from Seynex Enterprises: Outstanding balance of LKR {remainingBalance} for Invoice {invoiceNumber}. Please settle soon.',

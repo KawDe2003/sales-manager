@@ -342,7 +342,8 @@ export default function GymBilling() {
 
   const handleApproveAndTransfer = (entry) => {
     if (entry.transferred) return;
-    const salesInvNo = getNextSequentialInvoiceNumber(invoices, smsConfig);
+    const seq = getNextSequentialInvoiceNumber(invoices, smsConfig);
+    const salesInvNo = typeof seq === 'string' ? seq : seq?.formattedNumber || 'INV-2002';
     if (typeof addInvoice === 'function') {
       addInvoice({
         invoiceNumber: salesInvNo,
