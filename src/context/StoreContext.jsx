@@ -135,10 +135,10 @@ export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
   let highestNum = configuredStart - 1;
   (invoices || []).forEach(inv => {
     const raw = String(inv.invoiceNumber || inv.invoice_number || '').trim();
-    const match = raw.match(/(\d+)$/);
+    const match = raw.match(/^INV-(\d+)$/i);
     if (match) {
       const n = parseInt(match[1], 10);
-      if (!isNaN(n) && n > highestNum) {
+      if (!isNaN(n) && n < 10000 && n > highestNum) {
         highestNum = n;
       }
     }
