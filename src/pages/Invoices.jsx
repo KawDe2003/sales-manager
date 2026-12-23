@@ -432,7 +432,8 @@ Thank you for your business!`;
                   ...invoice, 
                   gymName: getCustomerName(invoice.customerId, invoice),
                   billingAddress: invoice.billingAddress || invoice.address || customer.address || '',
-                  address: invoice.billingAddress || invoice.address || customer.address || ''
+                  address: invoice.billingAddress || invoice.address || customer.address || '',
+                  specialNotes: invoice.specialNotes || invoice.notes || ''
                 };
                 showNotification && showNotification(`Generating PDF for Invoice #${invoice.invoiceNumber || 'Document'}...`, 'info');
                 generateDocumentPDF('Invoice', docData, invoice.items || []);
