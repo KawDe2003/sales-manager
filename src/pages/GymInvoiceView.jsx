@@ -180,12 +180,13 @@ export default function GymInvoiceView() {
     doc.text(`Ref: #${data.inv}`, 196, 25, { align: 'right' });
 
     const terms = [
-      ['Billing & Active User Calculation', 'Charges are calculated based on live non-expired active members and non-pending active trainers recorded in your Gym Management System at the time of billing.'],
-      ['Payment Due Date & Service Continuity', 'Invoices must be settled within 7 days of issue (or before the renewal date) to avoid service interruption. There are no refunds for mid-cycle cancellations.'],
-      ['Payment Methods & Bank Details', `We accept bank transfers. Customers are responsible for any bank transaction fees.\n${bankDetails}`],
-      ['ZKTeco Fingerprint & Cloud Push', 'The software supports ZKTeco biometric terminals for member/trainer attendance. Hardware maintenance is the customer’s responsibility; integration support is provided by Seynex Technology.'],
-      ['Data Privacy & Security', 'All gym member and trainer data is processed securely (encrypted) and will not be shared without consent unless required by law.'],
-      ['Support & Governing Law', 'Technical support is provided during standard business hours. Governed by the laws of Sri Lanka.'],
+      ['1. Payment Terms', 'All payments must be made as per the agreed quotation or contract. Initial Payment: 70% due before installation; remaining 30% within 7 days after installation (for new setups). Late payments may result in delays or suspension of services. All payments are final; no refunds will be issued.'],
+      ['2. Payment Method & Bank Details', `Payments must be made via Bank Transfer. Customers are responsible for any applicable bank or transaction fees.\n${bankDetails}`],
+      ['3. Warranty Terms & Post-Warranty Support', 'Only ZKTeco biometric devices are covered under a 1-year warranty from the date of purchase for manufacturer defects only (excludes misuse, electrical surges, water exposure, or improper installation). No warranty applies to other accessories/installations. Proof of purchase is required. Post-warranty repairs/replacements are chargeable.'],
+      ['4. Software Integration & Support', 'The software is compatible with ZKTeco Biometric devices for member check-in and attendance tracking. Seynex Technology provides integration support but is not responsible for third-party hardware malfunctions or non-compatible devices.'],
+      ['5. Data Privacy', 'All user data is handled securely and encrypted. Customer data will not be shared with third parties without consent, except where required by law.'],
+      ['6. Liability', 'Seynex Technology shall not be held liable for any direct or indirect losses arising from the use or failure of the software or hardware.'],
+      ['7. Termination of Services', 'Non-compliance with payment terms or misuse of services may result in immediate suspension or termination without prior notice.'],
     ];
 
     let y = 36;
