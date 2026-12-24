@@ -153,15 +153,15 @@ export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
 
 export const getNextSequentialQuoteNumber = (quotes = [], config = {}) => {
   const prefix = config.quotePrefix || 'QT-';
-  const configuredStart = parseInt(config.nextQuoteNumber || 1001, 10);
+  const configuredStart = parseInt(config.nextQuoteNumber || 1, 10);
   
   let highestNum = configuredStart - 1;
   (quotes || []).forEach(q => {
     const raw = String(q.quoteNumber || q.quote_number || '').trim();
-    const match = raw.match(/(\d+)$/);
+    const match = raw.match(/^QT-(\d+)$/i);
     if (match) {
       const n = parseInt(match[1], 10);
-      if (!isNaN(n) && n > highestNum) {
+      if (!isNaN(n) && n < 10000 && n > highestNum) {
         highestNum = n;
       }
     }
@@ -1774,7 +1774,7 @@ export default function StoreContextProvider({ children }) {
         business_id: invoice.businessId || activeBusinessId || 'biz_main',
         share_key: token,
         share_token: token,
-        invoice_number: invoice.invoiceNumber || invoice.invoice_number || 'INV-1001',
+        invoice_number: invoice.invoiceNumber || invoice.invoice_number || 'INV-1',
         date: invoice.date || new Date().toISOString().split('T')[0],
         due_date: invoice.dueDate || null,
         customer_id: isUuid(invoice.customerId) ? invoice.customerId : null,
@@ -1785,7 +1785,7 @@ export default function StoreContextProvider({ children }) {
         reminder_sent: !!invoice.reminderSent,
         billing_address: invoice.billingAddress || invoice.address || '',
         address: invoice.billingAddress || invoice.address || '',
-        notes: invoice.notes || '',
+        notes: invoice.notes || invoice.specialNotes || '',
         quote_ref: invoice.quoteRef || invoice.quotationNumber || null,
         quotation_number: invoice.quotationNumber || invoice.quoteRef || null,
         installment_plan: invoice.installmentPlan || {},
@@ -2870,7 +2870,8 @@ export default function StoreContextProvider({ children }) {
               : (localMatch?.installmentPlan || null),
             quoteRef: inv.quote_ref || localMatch?.quoteRef || matchingQuote?.quote_number || null,
             quotationNumber: inv.quotation_number || localMatch?.quotationNumber || matchingQuote?.quote_number || null,
-            notes: inv.notes || localMatch?.notes || ''
+            notes: inv.notes || inv.special_notes || localMatch?.notes || localMatch?.specialNotes || '',
+            specialNotes: inv.special_notes || inv.notes || localMatch?.specialNotes || localMatch?.notes || ''
           };
 
           if (parsed.status !== 'Paid' && parsed.status !== 'Overdue' && parsed.dueDate) {
@@ -2884,22 +2885,11 @@ export default function StoreContextProvider({ children }) {
           return parsed;
         });
 
-        // Merge any local invoices that were created locally but haven't synced to remote yet
-        const remoteIds = new Set(loadedInvoices.map(i => i.id));
-        const remoteNumbers = new Set(loadedInvoices.map(i => i.invoiceNumber));
-        const unSyncedLocalInvoices = localInvoices.filter(li => {
-          if (!li || !li.id) return false;
-          const invNum = String(li.invoiceNumber || '').toUpperCase();
-          const p = String(li.prospectName || '').toLowerCase();
-          if (invNum === 'INV-2003' || invNum === 'INV-2004' || p.includes('ironcore') || p.includes('fit focus')) return false;
-          return !remoteIds.has(li.id) && !remoteNumbers.has(li.invoiceNumber);
-        });
-        const mergedInvoices = [...loadedInvoices, ...unSyncedLocalInvoices];
-
-        setInvoices(mergedInvoices);
+        // Use Supabase as the single source of truth so deleted invoices are never resurrected from localStorage
+        setInvoices(loadedInvoices);
         try {
-          localStorage.setItem('gym_invoices', JSON.stringify(mergedInvoices));
-          localStorage.setItem(`biz_data_${activeBusinessId}_invoices`, JSON.stringify(mergedInvoices));
+          localStorage.setItem('gym_invoices', JSON.stringify(loadedInvoices));
+          localStorage.setItem(`biz_data_${activeBusinessId}_invoices`, JSON.stringify(loadedInvoices));
         } catch(e) {}
       }
 

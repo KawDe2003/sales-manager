@@ -706,7 +706,8 @@ export const generateDocumentPDF = (type, documentData, items) => {
         : (savedConfig?.quotePaymentTerms || defaultQuoteTerms)
     );
 
-    if (documentData?.specialNotes) {
+    const specialNotesText = documentData?.specialNotes || documentData?.special_notes || documentData?.notes || '';
+    if (specialNotesText) {
       if (currentY + 24 > pageHeight - 40) {
         doc.addPage();
         currentY = 20;
@@ -716,7 +717,7 @@ export const generateDocumentPDF = (type, documentData, items) => {
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
       doc.text('Special Notes:', 14, currentY);
       currentY += 5.5;
-      const splitNotes = doc.splitTextToSize(String(documentData.specialNotes), 180);
+      const splitNotes = doc.splitTextToSize(String(specialNotesText), 180);
       doc.setFontSize(8.5);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(90, 90, 90);

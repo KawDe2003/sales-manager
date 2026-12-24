@@ -54,8 +54,41 @@ const SharedDocument = () => {
           });
 
           if (rpcData && !rpcError) {
-            setDocData(rpcData);
-            setCustomerName(rpcData.customerName || rpcData.prospectName || (cleanType === 'po' ? rpcData.supplierName : 'Valued Client'));
+            setDocData({
+              ...rpcData,
+              specialNotes: rpcData.specialNotes || rpcData.special_notes || rpcData.notes || '',
+              notes: rpcData.notes || rpcData.specialNotes || rpcData.special_notes || ''
+            });
+            const cid = rpcData.customerId || rpcData.customer_id;
+            const localCust = cid ? customers.find(c => String(c.id) === String(cid)) : null;
+            let resolvedName =
+              rpcData.gymName ||
+              rpcData.gym_name ||
+              rpcData.customerName ||
+              rpcData.customer_name ||
+              rpcData.prospectName ||
+              rpcData.prospect_name ||
+              localCust?.gymName ||
+              localCust?.name ||
+              (cleanType === 'po' ? rpcData.supplierName : '');
+
+            if (!resolvedName && cid) {
+              try {
+                const { data: custRow } = await activeClient
+                  .from('customers')
+                  .select('gym_name, name, address')
+                  .eq('id', cid)
+                  .maybeSingle();
+                if (custRow) {
+                  resolvedName = custRow.gym_name || custRow.name || '';
+                  if (custRow.address && !rpcData.billingAddress && !rpcData.address) {
+                    setDocData(prev => prev ? { ...prev, billingAddress: custRow.address, address: custRow.address } : prev);
+                  }
+                }
+              } catch (e) {}
+            }
+
+            setCustomerName(resolvedName || (cleanType === 'po' ? 'Authorized Supplier' : 'Valued Client'));
             setLoading(false);
             return;
           }
@@ -409,9 +442,30 @@ const SharedDocument = () => {
           }
 
           if (foundDoc) {
-            setDocData(foundDoc);
-            const c = customers.find(cust => cust.id === foundDoc.customerId);
-            setCustomerName(c ? c.gymName : foundDoc.prospectName || 'Valued Client');
+            setDocData({
+              ...foundDoc,
+              specialNotes: foundDoc.specialNotes || foundDoc.special_notes || foundDoc.notes || '',
+              notes: foundDoc.notes || foundDoc.specialNotes || foundDoc.special_notes || ''
+            });
+            const cid = foundDoc.customerId || foundDoc.customer_id;
+            const c = cid ? customers.find(cust => String(cust.id) === String(cid)) : null;
+            let resolvedName = c?.gymName || c?.name || foundDoc.gymName || foundDoc.customerName || foundDoc.prospectName || foundDoc.prospect_name || '';
+            if (!resolvedName && cid) {
+              try {
+                const { data: custRow } = await activeClient
+                  .from('customers')
+                  .select('gym_name, name, address')
+                  .eq('id', cid)
+                  .maybeSingle();
+                if (custRow) {
+                  resolvedName = custRow.gym_name || custRow.name || '';
+                  if (custRow.address && !foundDoc.billingAddress && !foundDoc.address) {
+                    setDocData(prev => prev ? { ...prev, billingAddress: custRow.address, address: custRow.address } : prev);
+                  }
+                }
+              } catch (e) {}
+            }
+            setCustomerName(resolvedName || 'Valued Client');
           }
         }
       } catch (err) {
@@ -443,12 +497,14 @@ const SharedDocument = () => {
           ...docData, 
           prospectName: customerName, 
           customerName: customerName,
+          specialNotes: docData.specialNotes || docData.special_notes || docData.notes || '',
           quoteNumber: docData.quoteNumber || docData.quote_number || docData.id 
         }
       : { 
           ...docData, 
           gymName: customerName, 
           customerName: customerName,
+          specialNotes: docData.specialNotes || docData.special_notes || docData.notes || '',
           invoiceNumber: docData.invoiceNumber || docData.invoice_number || docData.id 
         };
     generateDocumentPDF(isQuote ? 'Quotation' : 'Invoice', payload, docData.items || []);
@@ -554,8 +610,8 @@ const SharedDocument = () => {
     const rawName = getItemName(item);
     if (/(one[- ]?time|perpetual)/i.test(rawName)) return 'One-Time';
     if (item.billingCycle === 'One-Time' || item.billingCycle === 'One-Time / Perpetual') return 'One-Time';
-    if (item.billingCycle === 'Monthly') return 'Monthly';
-    if (item.billingCycle === 'Annual') return 'Annual';
+    if (item.billingCycle === 'Monthly' || /(monthly|\/mo\b)/i.test(rawName)) return 'Monthly';
+    if (item.billingCycle === 'Annual' || /(annual|yearly|\/yr\b)/i.test(rawName)) return 'Annual';
     if (item.type === 'Hardware' || /(setup|install)/i.test(rawName)) return 'One-Time';
     return 'Annual';
   };
@@ -563,21 +619,21 @@ const SharedDocument = () => {
   const getItemClassification = (item) => {
     if (item?.type) {
       const t = String(item.type).toLowerCase();
+      if (t.includes('software') || t.includes('cloud')) return 'Software';
       if (t.includes('hardware')) return 'Hardware';
-      if (t.includes('software')) return 'Software';
       if (t.includes('service') || t.includes('support') || t.includes('consulting')) return 'Service';
     }
     const name = String(getItemName(item)).toLowerCase();
-    if (/(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|card|cable|camera|bracket|hardware|server unit|gateway|fingerprint)/i.test(name)) {
-      return 'Hardware';
-    }
-    if (/(software|cloud|license|app|portal|module|api|automation|system|database|erp|pos|subscription)/i.test(name)) {
+    if (/(software|cloud|server(?! unit)|hosting|domain|license|app|portal|module|api|automation|system|database|erp|pos|subscription|sms|annual fee|monthly fee|renewal)/i.test(name)) {
       return 'Software';
     }
-    if (/(installation|service|training|support|consulting|setup|maintenance|delivery|sla)/i.test(name)) {
+    if (/(device|reader|lock|sensor|switch|power supply|battery|terminal|zkteco|biometric|face|card|cable|camera|bracket|hardware|server unit|gateway|fingerprint|adapter)/i.test(name)) {
+      return 'Hardware';
+    }
+    if (/(installation|service|training|support|consulting|setup|maintenance|delivery|sla|travelling|web design)/i.test(name)) {
       return 'Service';
     }
-    return item?.type || 'Hardware';
+    return item?.type || 'Service';
   };
 
   return (
@@ -1043,11 +1099,11 @@ const SharedDocument = () => {
                       <div style={{ width: '55px', textAlign: 'center', color: '#ffffff', fontWeight: 700, fontSize: '0.95rem' }}>
                         {q}
                       </div>
-                      <div style={{ width: '115px', textAlign: 'right', color: '#cbd5e1', fontWeight: 600, fontSize: '0.95rem' }}>
-                        {p.toLocaleString()}
+                      <div style={{ width: '115px', textAlign: 'right', color: '#cbd5e1', fontWeight: 600, fontSize: '0.9rem', fontVariantNumeric: 'tabular-nums' }}>
+                        LKR {p.toLocaleString()}
                       </div>
-                      <div style={{ width: '135px', textAlign: 'right', color: item.isOptional ? '#fbbf24' : '#ffffff', fontWeight: item.isOptional ? 700 : 900, fontStyle: item.isOptional ? 'italic' : 'normal', fontSize: '1.1rem' }}>
-                        {((p * q) + (Array.isArray(item.childItems) ? item.childItems.reduce((s, c) => s + (c.isOptional ? 0 : ((Number(c.price) || 0) * (Number(c.quantity) || 1))), 0) : 0)).toLocaleString()}
+                      <div style={{ width: '135px', textAlign: 'right', color: item.isOptional ? '#fbbf24' : '#ffffff', fontWeight: item.isOptional ? 700 : 900, fontStyle: item.isOptional ? 'italic' : 'normal', fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                        LKR {((p * q) + (Array.isArray(item.childItems) ? item.childItems.reduce((s, c) => s + (c.isOptional ? 0 : ((Number(c.price) || 0) * (Number(c.quantity) || 1))), 0) : 0)).toLocaleString()}
                       </div>
                     </div>
                     {Array.isArray(item.childItems) && item.childItems.map((child, cIdx) => {
@@ -1318,13 +1374,13 @@ const SharedDocument = () => {
           </div>
 
           {/* SPECIAL NOTE */}
-          {(docData?.specialNotes || docData?.notes) && (
+          {(docData?.specialNotes || docData?.special_notes || docData?.notes) && (
             <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '16px', padding: '16px 20px', marginBottom: '20px' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#b45309', marginBottom: '6px' }}>
                 SPECIAL NOTE
               </div>
               <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#78350f', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                {docData.specialNotes || docData.notes}
+                {docData.specialNotes || docData.special_notes || docData.notes}
               </div>
             </div>
           )}
@@ -1332,20 +1388,22 @@ const SharedDocument = () => {
           {/* BOTTOM TWO CARDS ROW (VALIDITY + ACCOUNT STATUS) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '24px', alignItems: 'stretch' }}>
             
-            {/* ESTIMATE VALIDITY */}
+            {/* VALIDITY / PAYMENT TERMS */}
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '24px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: isReceipt ? '#10b981' : '#3b82f6', marginBottom: '10px' }}>
                 {isReceipt ? <ShieldCheck size={16} /> : <Clock size={16} />}
                 <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  {isReceipt ? 'RECEIPT VERIFICATION' : 'ESTIMATE VALIDITY'}
+                  {isReceipt ? 'RECEIPT VERIFICATION' : isPO ? 'PURCHASE ORDER TERMS' : isQuote ? 'ESTIMATE VALIDITY' : 'PAYMENT TERMS'}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', lineHeight: 1.6 }}>
                 {isReceipt 
                   ? `Official Electronic Receipt issued by ${smsConfig.companyName || 'Seynex Technology'}. Authorized for finance audit, settlement acknowledgement, and bookkeeping records.`
                   : isPO 
-                  ? 'Official Purchase Order generated by Seynex Procurement ERP.' 
-                  : 'This quotation is valid for 14 days from the date of issue. Special bundle discounts applied are contingent on current stock levels.'}
+                  ? 'Official Purchase Order generated by Seynex Procurement ERP.'
+                  : isQuote
+                  ? 'This quotation is valid for 14 days from the date of issue. Special bundle discounts applied are contingent on current stock levels.'
+                  : 'Please settle this invoice on or before the due date to ensure uninterrupted service. Bank transfer details are available in the Terms & Conditions.'}
               </p>
               {!isReceipt && !isPO && (
                 <button

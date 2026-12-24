@@ -89,7 +89,13 @@ const Quotations = () => {
               (q.prospectPhone || '').toLowerCase().includes(searchTerm.toLowerCase());
             const matchesStatus = statusFilter === 'All' || (q.status || 'Pending') === statusFilter;
             return matchesSearch && matchesStatus;
-          });
+          }).sort((a, b) =>
+            String(a.quoteNumber || a.quote_number || '').localeCompare(
+              String(b.quoteNumber || b.quote_number || ''),
+              undefined,
+              { numeric: true, sensitivity: 'base' }
+            )
+          );
 
           if (filteredQuotes.length === 0) {
             return (

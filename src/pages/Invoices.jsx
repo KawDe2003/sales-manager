@@ -727,6 +727,22 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
                 </span>
               </div>
             )}
+            {(invoice.specialNotes || invoice.notes) && (
+              <div style={{
+                marginTop: '6px',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                color: '#f59e0b',
+                background: 'rgba(245, 158, 11, 0.1)',
+                border: '1px solid rgba(245, 158, 11, 0.28)',
+                padding: '4px 8px',
+                borderRadius: '6px',
+                maxWidth: '100%',
+                whiteSpace: 'pre-wrap'
+              }}>
+                Note: {invoice.specialNotes || invoice.notes}
+              </div>
+            )}
           </div>
         </div>
 
@@ -964,6 +980,8 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
     items: initialItems,
     discount: initialDiscount,
     amount: initialData?.amount || 0,
+    notes: initialData?.notes || initialData?.specialNotes || '',
+    specialNotes: initialData?.specialNotes || initialData?.notes || '',
     agreementTerms: initialData?.agreementTerms || ''
   });
 
@@ -1560,7 +1578,18 @@ const InvoiceModal = ({ onClose, onSave, customers, inventory, initialData }) =>
             )}
           </div>
 
-          <div style={{ marginTop: '24px' }}>
+          <div style={{ marginTop: '20px' }}>
+            <label className="form-label">Special Note <span style={{ fontWeight: 400, textTransform: 'none', color: 'var(--text-muted)' }}>(Optional)</span></label>
+            <textarea
+              className="form-input"
+              style={{ minHeight: '72px', resize: 'vertical', width: '100%', padding: '12px' }}
+              placeholder="e.g. Kindly pay 50% before December 31 for uninterrupted service."
+              value={formData.notes || ''}
+              onChange={e => setFormData({ ...formData, notes: e.target.value, specialNotes: e.target.value })}
+            ></textarea>
+          </div>
+
+          <div style={{ marginTop: '18px' }}>
             <label className="form-label">Service Agreement &amp; Terms <span style={{ fontWeight: 400, textTransform: 'none', color: 'var(--text-muted)' }}>(Optional)</span></label>
             <textarea
               className="form-input"
