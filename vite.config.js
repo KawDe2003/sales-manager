@@ -1,10 +1,11 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
 function gymStatsDevPlugin() {
   return {
     name: 'gym-stats-dev-api',
     configureServer(server) {
+      Object.assign(process.env, loadEnv('development', process.cwd(), ''));
       server.middlewares.use('/api/gym-stats', async (req, res, next) => {
         if (req.method !== 'GET') return next();
         try {
@@ -31,6 +32,39 @@ function gymStatsDevPlugin() {
         try {
           const { default: handler } = await import('./api/gym-users.js');
           const mockRes = {
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
+      server.middlewares.use('/api/gym-access', async (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return next();
+        try {
+          let rawBody = '';
+          if (req.method === 'POST') {
+            rawBody = await new Promise((resolve) => {
+              let data = '';
+              req.on('data', chunk => { data += chunk; });
+              req.on('end', () => resolve(data));
+            });
+          }
+          req.body = rawBody;
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          req.query = Object.fromEntries(urlObj.searchParams.entries());
+          const { default: handler } = await import('./api/gym-access.js');
+          const mockRes = {
+            setHeader(k, v) { res.setHeader(k, v); },
             status(code) {
               res.statusCode = code;
               return this;

@@ -1930,7 +1930,7 @@ export const generatePaymentReceiptPDF = (paymentData = {}, arg2 = {}, arg3 = {}
       defaultCompanyName: 'Seynex Technology',
       title: 'PAYMENT RECEIPT',
       numberLabel: 'Receipt #',
-      numberVal: paymentData.receiptNumber || 'REC-' + (paymentData.id ? String(paymentData.id).slice(0, 6).toUpperCase() : '001'),
+      numberVal: paymentData.receiptNumber || 'REC-' + (paymentData.id ? String(paymentData.id).slice(0, 6).toUpperCase() : '1'),
       dateLabel: 'Payment Date',
       dateVal: formatDatePretty(paymentData.paymentTimestamp || paymentData.timestamp || paymentData.date || new Date()),
       refLabel: 'Invoice Ref',

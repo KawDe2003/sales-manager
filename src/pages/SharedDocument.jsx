@@ -338,9 +338,17 @@ const SharedDocument = () => {
             if (isUUID) {
               const { data } = await activeClient.from('payments').select('*').eq('id', id).maybeSingle();
               if (data) {
+                let seqLabel = data.receipt_number || null;
+                if (!seqLabel) {
+                  const { data: orderedRows } = await activeClient.from('payments').select('id').order('payment_timestamp', { ascending: true });
+                  if (Array.isArray(orderedRows)) {
+                    const pos = orderedRows.findIndex(r => String(r.id) === String(data.id));
+                    if (pos >= 0) seqLabel = `REC-${pos + 1}`;
+                  }
+                }
                 payMatch = {
                   ...data,
-                  receiptNumber: data.receipt_number || `REC-${String(data.id).slice(0, 6).toUpperCase()}`,
+                  receiptNumber: seqLabel || `REC-${String(data.id).slice(0, 6).toUpperCase()}`,
                   amount: data.amount,
                   timestamp: data.payment_timestamp,
                   method: data.payment_type,
@@ -349,19 +357,24 @@ const SharedDocument = () => {
                 };
               }
             } else {
-              // Support sequential receipt links like REC-1001, REC-1002
+              // Support sequential receipt links like REC-1, REC-2 (and legacy REC-1001, REC-1002)
               const recMatch = String(id).match(/^REC-(\d+)$/i);
               const { data: rows } = await activeClient.from('payments').select('*').order('payment_timestamp', { ascending: true });
               if (Array.isArray(rows) && rows.length > 0) {
                 let matchedRow = rows.find(r => String(r.receipt_number || '').toLowerCase() === String(id).toLowerCase());
+                let resolvedSeqNo = null;
                 if (!matchedRow && recMatch) {
-                  const seqIdx = parseInt(recMatch[1], 10) - 1001;
-                  if (seqIdx >= 0 && seqIdx < rows.length) matchedRow = rows[seqIdx];
+                  const num = parseInt(recMatch[1], 10);
+                  const seqIdx = num >= 1001 ? num - 1001 : num - 1;
+                  if (seqIdx >= 0 && seqIdx < rows.length) {
+                    matchedRow = rows[seqIdx];
+                    resolvedSeqNo = `REC-${seqIdx + 1}`;
+                  }
                 }
                 if (matchedRow) {
                   payMatch = {
                     ...matchedRow,
-                    receiptNumber: matchedRow.receipt_number || id,
+                    receiptNumber: matchedRow.receipt_number || resolvedSeqNo || id,
                     amount: matchedRow.amount,
                     timestamp: matchedRow.payment_timestamp,
                     method: matchedRow.payment_type,
@@ -411,7 +424,7 @@ const SharedDocument = () => {
               customerData: cust || {},
               amount: payMatch.amount,
               paymentMethod: payMatch.method || payMatch.payment_type || 'Cash',
-              receiptNumber: payMatch.receiptNumber || 'REC-001',
+              receiptNumber: payMatch.receiptNumber || 'REC-1',
               date: payMatch.timestamp || payMatch.payment_timestamp || new Date().toISOString()
             };
             setDocData(foundDoc);
@@ -435,7 +448,7 @@ const SharedDocument = () => {
               }
             }
             if (foundDoc) {
-              setDocData({ ...foundDoc, isReceipt: true, receiptNumber: foundDoc.receiptNumber || `REC-${foundDoc.invoiceNumber || '001'}` });
+              setDocData({ ...foundDoc, isReceipt: true, receiptNumber: foundDoc.receiptNumber || `REC-${foundDoc.invoiceNumber || '1'}` });
               const c = customers.find(cust => cust.id === foundDoc.customerId);
               setCustomerName(c ? c.gymName : foundDoc.prospectName || 'Valued Client');
             }

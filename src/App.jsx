@@ -7,7 +7,7 @@ import {
   X, Target, ClipboardList, Menu, BadgeDollarSign, LogIn, LogOut,
   PanelLeftClose, PanelLeftOpen, Bell, Search, PlusCircle, CreditCard, ChevronRight,
   Sun, Moon, Building2, CalendarDays, Wallet, ShieldAlert, Shield, MessageSquare, Scale, BookOpen, ShoppingBag, Truck, Sparkles,
-  Cloud, RefreshCw, Save, RotateCcw, CloudUpload, Zap, Sliders, Palette, Bot, Dumbbell
+  Cloud, RefreshCw, Save, RotateCcw, CloudUpload, Zap, Sliders, Palette, Bot, Dumbbell, KeyRound
 } from 'lucide-react';
 import StoreContextProvider, { StoreContext } from './context/StoreContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -40,6 +40,7 @@ const Features = lazy(() => import('./pages/Features'));
 const CloudPushPortal = lazy(() => import('./pages/CloudPushPortal'));
 const AutomationAgents = lazy(() => import('./pages/AutomationAgents'));
 const GymBilling = lazy(() => import('./pages/GymBilling'));
+const GymAccess = lazy(() => import('./pages/GymAccess'));
 const GymInvoiceView = lazy(() => import('./pages/GymInvoiceView'));
 
 // Smooth, non-flickering skeleton loader for page transitions
@@ -1174,6 +1175,7 @@ const AppContent = () => {
             )}
             <NavItem to="/automations" icon={<Bot size={18} />} label="24/7 Automation Agents" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             <NavItem to="/gym-billing" icon={<Dumbbell size={18} />} label="Gym System Billing" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/gym-access" icon={<KeyRound size={18} />} label="Gym Access & Passwords" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             {checkPerm(['view_logs', 'manage_users']) && (
               <NavItem to="/logs" icon={<ClipboardList size={18} />} label="Activity Logs" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
@@ -1266,6 +1268,7 @@ const AppContent = () => {
                 <Route path="/cloud-push" element={<ProtectedRoute userPermissions={userPermissions}><CloudPushPortal /></ProtectedRoute>} />
                 <Route path="/automations" element={<ProtectedRoute userPermissions={userPermissions}><AutomationAgents /></ProtectedRoute>} />
                 <Route path="/gym-billing" element={<ProtectedRoute userPermissions={userPermissions}><GymBilling /></ProtectedRoute>} />
+                <Route path="/gym-access" element={<ProtectedRoute userPermissions={userPermissions}><GymAccess /></ProtectedRoute>} />
                 <Route path="/settings" element={<ProtectedRoute requiredPermission={['manage_users', 'manage_settings']} userPermissions={userPermissions}><Settings /></ProtectedRoute>} />
                 <Route path="/features" element={<ProtectedRoute userPermissions={userPermissions}><Features /></ProtectedRoute>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

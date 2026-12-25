@@ -176,6 +176,30 @@ export const getNextSequentialQuoteNumber = (quotes = [], config = {}) => {
   };
 };
 
+export const getNextSequentialReceiptNumber = (payments = [], config = {}) => {
+  const prefix = config.receiptPrefix || 'REC-';
+  const prefixEscaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${prefixEscaped}(\\d+)$`, 'i');
+
+  let highestNum = 0;
+  (payments || []).forEach(p => {
+    const raw = String(p.receiptNumber || p.receipt_number || '').trim();
+    const match = raw.match(pattern);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (!isNaN(n) && n < 1000 && n > highestNum) {
+        highestNum = n;
+      }
+    }
+  });
+
+  const nextNum = highestNum > 0 ? highestNum + 1 : (payments || []).length + 1;
+  return {
+    nextNumber: nextNum,
+    formattedNumber: `${prefix}${nextNum}`
+  };
+};
+
 export const getNextSequentialCustomerCode = (customers = []) => {
   let highestNum = 0;
   (customers || []).forEach(c => {
@@ -2968,12 +2992,17 @@ export default function StoreContextProvider({ children }) {
 
       // 9. Payments
       if (Array.isArray(pData)) {
-        const loadedPayments = pData.map(p => ({
+        const sortedPData = [...pData].sort(
+          (a, b) => new Date(a.payment_timestamp || 0) - new Date(b.payment_timestamp || 0)
+        );
+        const loadedPayments = sortedPData.map((p, idx) => ({
           id: p.id,
+          receiptNumber: p.receipt_number || `REC-${idx + 1}`,
           customerId: p.customer_id,
           documentId: p.document_id,
           amount: Number(p.amount) || 0,
           type: p.payment_type,
+          method: p.payment_type || 'Cash',
           timestamp: p.payment_timestamp
         }));
         setPayments(loadedPayments);
@@ -4816,8 +4845,7 @@ export default function StoreContextProvider({ children }) {
       return null;
     }
 
-    const receiptSeq = (payments.length + 1001).toString();
-    const receiptNumber = `REC-${receiptSeq}`;
+    const { formattedNumber: receiptNumber } = getNextSequentialReceiptNumber(payments, smsConfig);
     const paymentId = uuidv4();
     const paymentTimestamp = timestamp && !isNaN(new Date(timestamp).getTime()) ? new Date(timestamp).toISOString() : new Date().toISOString();
     const metaName = user?.user_metadata?.full_name || user?.user_metadata?.name || '';
@@ -5053,13 +5081,16 @@ export default function StoreContextProvider({ children }) {
     const { customerId, documentId, amount, paymentType, bankOrCash = '1010' } = data; 
     const paymentId = uuidv4();
     
+    const { formattedNumber: receiptNumber } = getNextSequentialReceiptNumber(payments, smsConfig);
     const newPayment = {
       id: paymentId,
+      receiptNumber,
       timestamp: new Date().toISOString(),
       customerId,
       documentId,
       amount: Number(amount) || 0,
-      type: 'Cash'
+      type: 'Cash',
+      method: 'Cash'
     };
 
     setPayments(prev => [...prev, newPayment]);
@@ -6338,7 +6369,7 @@ export default function StoreContextProvider({ children }) {
       activityLogs, addLog, recordAuditLog, clearActivityLogs,
       addCustomerNote,
       deleteInvoice, deleteQuote,
-      getNextSequentialInvoiceNumber, getNextSequentialQuoteNumber,
+      getNextSequentialInvoiceNumber, getNextSequentialQuoteNumber, getNextSequentialReceiptNumber,
       smsConfig, updateSmsConfig, fetchSmsBalance, triggerSMS, sendDirectSMS, sendBulkSMSArray, handleTestSms,
       dashboardConfig, updateDashboardConfig, DEFAULT_DASHBOARD_CONFIG,
       teamMembers, addTeamMember, updateTeamMember, updateTeamMemberRole, toggleTeamMemberStatus, deleteTeamMember, resetUserPassword,
