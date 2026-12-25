@@ -127,15 +127,16 @@ export const DEFAULT_APP_TEAM_MEMBERS = [
   }
 ];
 
-// Bulletproof Sequential Numbering Helpers (guarantees zero duplicate invoice/quote numbers)
+// Bulletproof Sequential Numbering Helpers (always follows actual DB invoices: INV-1, INV-2, ...)
 export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
   const prefix = config.invoicePrefix || 'INV-';
-  const configuredStart = parseInt(config.nextInvoiceNumber || 1, 10);
-  
-  let highestNum = configuredStart - 1;
+  const prefixEscaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${prefixEscaped}(\\d+)$`, 'i');
+
+  let highestNum = 0;
   (invoices || []).forEach(inv => {
     const raw = String(inv.invoiceNumber || inv.invoice_number || '').trim();
-    const match = raw.match(/^INV-(\d+)$/i);
+    const match = raw.match(pattern);
     if (match) {
       const n = parseInt(match[1], 10);
       if (!isNaN(n) && n < 10000 && n > highestNum) {
@@ -143,8 +144,8 @@ export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
       }
     }
   });
-  
-  const nextNum = Math.max(configuredStart, highestNum + 1);
+
+  const nextNum = highestNum + 1;
   return {
     nextNumber: nextNum,
     formattedNumber: `${prefix}${nextNum}`
@@ -153,12 +154,13 @@ export const getNextSequentialInvoiceNumber = (invoices = [], config = {}) => {
 
 export const getNextSequentialQuoteNumber = (quotes = [], config = {}) => {
   const prefix = config.quotePrefix || 'QT-';
-  const configuredStart = parseInt(config.nextQuoteNumber || 1, 10);
-  
-  let highestNum = configuredStart - 1;
+  const prefixEscaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${prefixEscaped}(\\d+)$`, 'i');
+
+  let highestNum = 0;
   (quotes || []).forEach(q => {
     const raw = String(q.quoteNumber || q.quote_number || '').trim();
-    const match = raw.match(/^QT-(\d+)$/i);
+    const match = raw.match(pattern);
     if (match) {
       const n = parseInt(match[1], 10);
       if (!isNaN(n) && n < 10000 && n > highestNum) {
@@ -166,8 +168,8 @@ export const getNextSequentialQuoteNumber = (quotes = [], config = {}) => {
       }
     }
   });
-  
-  const nextNum = Math.max(configuredStart, highestNum + 1);
+
+  const nextNum = highestNum + 1;
   return {
     nextNumber: nextNum,
     formattedNumber: `${prefix}${nextNum}`
@@ -380,15 +382,11 @@ export default function StoreContextProvider({ children }) {
         if (Array.isArray(parsed)) {
           const sanitized = parsed.filter(inv => {
             if (!inv || (inv.businessId && inv.businessId !== 'biz_main')) return false;
-            const p = String(inv.prospectName || inv.prospect_name || '').toLowerCase();
-            const invNum = String(inv.invoiceNumber || inv.invoice_number || '').toUpperCase();
-            if (invNum === 'INV-2003' || invNum === 'INV-2004' || p.includes('ironcore') || p.includes('fit focus')) return false;
-            if (p.includes('fancy center') || p.includes('bridal') || p.includes('cosmetics') || p.includes('salon chamari')) return false;
             return true;
           });
           const mapped = sanitized.map(inv => {
-            const rawAmt = Number(inv.amount != null && !isNaN(inv.amount) ? inv.amount : (inv.totalAmount != null && !isNaN(inv.totalAmount) ? inv.totalAmount : (inv.items?.[0]?.amount || 10000)));
-            const validAmt = isNaN(rawAmt) || rawAmt <= 0 ? 10000 : rawAmt;
+            const rawAmt = Number(inv.amount != null && !isNaN(inv.amount) ? inv.amount : (inv.totalAmount != null && !isNaN(inv.totalAmount) ? inv.totalAmount : (inv.items?.[0]?.amount || 0)));
+            const validAmt = isNaN(rawAmt) || rawAmt < 0 ? 0 : rawAmt;
             return {
               ...inv,
               amount: validAmt,
@@ -2830,10 +2828,6 @@ export default function StoreContextProvider({ children }) {
 
         const filteredIData = iData.filter(inv => {
           if (inv.business_id) return inv.business_id === activeBusinessId;
-          const p = String(inv.prospect_name || '').toLowerCase();
-          const invNum = String(inv.invoice_number || '').toUpperCase();
-          if (invNum === 'INV-2003' || invNum === 'INV-2004' || p.includes('ironcore') || p.includes('fit focus')) return false;
-          if (p.includes('fancy center') || p.includes('bridal') || p.includes('cosmetics') || p.includes('salon chamari')) return false;
           return true;
         });
 
@@ -3933,11 +3927,13 @@ export default function StoreContextProvider({ children }) {
       deductStockForInvoice(invoice.items);
     }
 
-    // Auto-advance nextInvoiceNumber based on this newly added invoice
-    const match = finalInvoiceNumber.match(/(\d+)$/);
+    // Auto-advance nextInvoiceNumber safely only for standard INV-<n> numbers
+    const prefix = smsConfig.invoicePrefix || 'INV-';
+    const prefixEscaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = finalInvoiceNumber.match(new RegExp(`^${prefixEscaped}(\\d+)$`, 'i'));
     if (match) {
       const addedNum = parseInt(match[1], 10);
-      if (!isNaN(addedNum) && addedNum >= (smsConfig.nextInvoiceNumber || 1001)) {
+      if (!isNaN(addedNum) && addedNum < 10000) {
         updateSmsConfig(prev => ({ ...prev, nextInvoiceNumber: addedNum + 1 }));
       }
     }
