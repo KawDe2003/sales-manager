@@ -1,22 +1,27 @@
 import React, { useContext, useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { StoreContext } from '../context/StoreContext';
 import { 
   BadgeDollarSign, Search, User, FileText, CheckCircle2, AlertCircle, 
   Send, CalendarDays, Download, MessageCircle, Clock, Check, X, ShieldCheck,
-  Copy, ExternalLink, Share2, Smartphone
+  Copy, ExternalLink, Share2, Smartphone, Printer, History, Trash2
 } from 'lucide-react';
 import { generatePaymentReceiptPDF } from '../utils/pdfGenerator';
 import { openWhatsApp } from '../utils/notificationService';
+import { supabase } from '../lib/supabase';
 import CustomSelect from '../components/CustomSelect';
+import DatePicker from '../components/DatePicker';
 
 const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'Card', 'Online Payment', 'Other'];
 
 const Payments = () => {
   const { 
     customers = [], invoices = [], quotes = [], payments = [], 
-    recordEnhancedPayment, smsConfig = {}, showNotification, sendDirectSMS, triggerSMS 
+    recordEnhancedPayment, smsConfig = {}, showNotification, sendDirectSMS, triggerSMS,
+    fetchCloudData, confirmAction
   } = useContext(StoreContext) || {};
   
   const [searchParams] = useSearchParams();
@@ -26,10 +31,89 @@ const Payments = () => {
   const [method, setMethod] = useState('Cash');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [payTime, setPayTime] = useState(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
+  const [sendReceiptSms, setSendReceiptSms] = useState(true);
   const [renewalFrequency, setRenewalFrequency] = useState('Annual');
   const [showRenewalPrompt, setShowRenewalPrompt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('record'); // 'record' | 'history'
+  const [historySearch, setHistorySearch] = useState('');
+
+  const fullTransactionHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return [...(payments || [])]
+      .sort((a, b) => new Date(b.timestamp || b.payment_timestamp || 0) - new Date(a.timestamp || a.payment_timestamp || 0))
+      .filter((p) => {
+        if (!q) return true;
+        const cust = customers.find((c) => String(c.id) === String(p.customerId));
+        const inv = invoices.find((i) => String(i.id) === String(p.documentId));
+        return (
+          String(p.receiptNumber || '').toLowerCase().includes(q) ||
+          String(inv?.invoiceNumber || p.invoiceNumber || '').toLowerCase().includes(q) ||
+          String(cust?.gymName || cust?.name || '').toLowerCase().includes(q) ||
+          String(p.method || p.payment_type || '').toLowerCase().includes(q) ||
+          String(p.reference || '').toLowerCase().includes(q)
+        );
+      });
+  }, [payments, customers, invoices, historySearch]);
+
+  const handleExportHistoryPDF = () => {
+    const doc = new jsPDF();
+    const company = smsConfig?.companyName || 'Seynex Technology';
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text(`${company} — Transaction History`, 14, 18);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    const totalPaid = fullTransactionHistory.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    doc.text(`Generated: ${new Date().toLocaleString()} | Entries: ${fullTransactionHistory.length} | Total: LKR ${totalPaid.toLocaleString()}`, 14, 25);
+
+    autoTable(doc, {
+      startY: 32,
+      head: [['Date & Time', 'Receipt #', 'Invoice #', 'Customer', 'Method', 'Ref', 'Amount (LKR)']],
+      body: fullTransactionHistory.map((p) => {
+        const cust = customers.find((c) => String(c.id) === String(p.customerId));
+        const inv = invoices.find((i) => String(i.id) === String(p.documentId));
+        return [
+          p.timestamp ? new Date(p.timestamp).toLocaleString() : '-',
+          p.receiptNumber || '-',
+          inv?.invoiceNumber || p.invoiceNumber || '-',
+          cust?.gymName || cust?.name || 'Customer',
+          p.method || p.payment_type || 'Cash',
+          p.reference || '-',
+          `LKR ${(Number(p.amount) || 0).toLocaleString()}`,
+        ];
+      }),
+      headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8 },
+      bodyStyles: { fontSize: 7.5 },
+      columnStyles: { 6: { halign: 'right', fontStyle: 'bold' } },
+    });
+    doc.save(`Transaction_History_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
+  const handleExportHistoryCSV = () => {
+    const header = 'Date & Time,Receipt #,Invoice #,Customer,Method,Reference,Amount (LKR)';
+    const rows = fullTransactionHistory.map((p) => {
+      const cust = customers.find((c) => String(c.id) === String(p.customerId));
+      const inv = invoices.find((i) => String(i.id) === String(p.documentId));
+      const dt = p.timestamp ? new Date(p.timestamp).toLocaleString() : '';
+      const name = String(cust?.gymName || cust?.name || 'Customer').replace(/"/g, '""');
+      const ref = String(p.reference || '').replace(/"/g, '""');
+      return `"${dt}","${p.receiptNumber || ''}","${inv?.invoiceNumber || p.invoiceNumber || ''}","${name}","${p.method || p.payment_type || 'Cash'}","${ref}",${Number(p.amount) || 0}`;
+    });
+    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Transaction_History_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Handle URL Deep-Linking from Invoices (?invoiceId=...&customerId=...)
   useEffect(() => {
@@ -183,6 +267,10 @@ const Payments = () => {
   const executePayment = async (selectedFreq) => {
     setIsSubmitting(true);
     try {
+      const datePart = payDate || new Date().toISOString().split('T')[0];
+      const timePart = payTime || '00:00';
+      const combinedTimestamp = new Date(`${datePart}T${timePart}:00`).toISOString();
+
       const result = await recordEnhancedPayment({
         customerId: selectedCustomer.id,
         documentId: selectedDoc.id,
@@ -190,6 +278,7 @@ const Payments = () => {
         method,
         reference,
         notes,
+        timestamp: combinedTimestamp,
         renewalFrequency: selectedFreq
       });
 
@@ -203,9 +292,16 @@ const Payments = () => {
         setNotes('');
         setShowRenewalPrompt(false);
 
+        const msg = buildReceiptMessage(result.payment, result.customer, result.invoice, result.remainingBalance);
+        if (sendReceiptSms && phone && typeof sendDirectSMS === 'function') {
+          try {
+            await sendDirectSMS(phone, msg);
+          } catch (smsErr) {
+            console.warn('[Payments] Receipt SMS error:', smsErr);
+          }
+        }
         // If auto-send is checked, automatically open WhatsApp with the receipt
         if (autoSendWhatsApp && phone) {
-          const msg = buildReceiptMessage(result.payment, result.customer, result.invoice, result.remainingBalance);
           openWhatsApp(phone, msg);
           showNotification('Payment recorded & WhatsApp receipt opened!', 'success');
         }
@@ -225,13 +321,164 @@ const Payments = () => {
 
   return (
     <div style={{ animation: 'fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1)', paddingBottom: '40px' }}>
-      <div className="mb-8">
-        <h1 className="h1 mb-2">Payment Portal & Cash Receipts</h1>
-        <p className="text-secondary">
-          Record full or partial invoice payments, set renewal cycles, and generate professional instant receipts.
-        </p>
+      <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="h1 mb-2">Payment Portal & Cash Receipts</h1>
+          <p className="text-secondary">
+            Record full or partial invoice payments, view transaction history, print or download statements.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('record')}
+            className={activeTab === 'record' ? 'btn btn-primary' : 'btn btn-secondary'}
+            style={{ height: '40px', padding: '0 16px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, borderRadius: '10px' }}
+          >
+            <BadgeDollarSign size={16} /> Record Payment
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={activeTab === 'history' ? 'btn btn-primary' : 'btn btn-secondary'}
+            style={{ height: '40px', padding: '0 16px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, borderRadius: '10px' }}
+          >
+            <History size={16} /> Transaction History ({payments.length})
+          </button>
+        </div>
       </div>
 
+      {activeTab === 'history' ? (
+        <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+            <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '380px' }}>
+              <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Search receipt, invoice, customer, method, ref..."
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                style={{ width: '100%', paddingLeft: '36px', height: '38px', fontSize: '0.84rem' }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => window.print()}
+                style={{ height: '38px', padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
+              >
+                <Printer size={15} /> Print
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleExportHistoryCSV}
+                style={{ height: '38px', padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
+              >
+                <Download size={15} /> CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleExportHistoryPDF}
+                style={{ height: '38px', padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
+              >
+                <Download size={15} /> Download PDF
+              </button>
+            </div>
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--panel-border)', color: 'var(--text-muted)', fontSize: '0.72rem', textTransform: 'uppercase' }}>
+                  <th style={{ padding: '10px 12px' }}>Date &amp; Time</th>
+                  <th style={{ padding: '10px 12px' }}>Receipt #</th>
+                  <th style={{ padding: '10px 12px' }}>Invoice #</th>
+                  <th style={{ padding: '10px 12px' }}>Customer</th>
+                  <th style={{ padding: '10px 12px' }}>Method</th>
+                  <th style={{ padding: '10px 12px' }}>Reference</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'right' }}>Amount</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'center' }}>Receipt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {fullTransactionHistory.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      No transactions found.
+                    </td>
+                  </tr>
+                ) : (
+                  fullTransactionHistory.map((p) => {
+                    const cust = customers.find((c) => String(c.id) === String(p.customerId));
+                    const inv = invoices.find((i) => String(i.id) === String(p.documentId));
+                    return (
+                      <tr key={p.id} style={{ borderBottom: '1px solid var(--panel-border)' }}>
+                        <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                          {p.timestamp ? new Date(p.timestamp).toLocaleString() : '-'}
+                        </td>
+                        <td style={{ padding: '10px 12px', fontWeight: 700 }}>{p.receiptNumber || '-'}</td>
+                        <td style={{ padding: '10px 12px' }}>{inv?.invoiceNumber || p.invoiceNumber || '-'}</td>
+                        <td style={{ padding: '10px 12px' }}>{cust?.gymName || cust?.name || 'Customer'}</td>
+                        <td style={{ padding: '10px 12px' }}>{p.method || p.payment_type || 'Cash'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--text-muted)' }}>{p.reference || '-'}</td>
+                        <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 800, color: 'var(--success, #22c55e)' }}>
+                          LKR {(Number(p.amount) || 0).toLocaleString()}
+                        </td>
+                        <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 10px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                              onClick={() => generatePaymentReceiptPDF(p, inv || p, cust || { name: 'Customer' })}
+                              title="Download Receipt PDF"
+                            >
+                              <Download size={12} /> PDF
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: '5px 8px', fontSize: '0.74rem', color: '#ef4444', borderColor: 'rgba(239,68,68,0.35)' }}
+                              title="Delete transaction"
+                              onClick={() => {
+                                const doDel = async () => {
+                                  const { error } = await supabase.from('payments').delete().eq('id', p.id);
+                                  if (error) {
+                                    showNotification?.(`Delete failed: ${error.message}`, 'error');
+                                    return;
+                                  }
+                                  showNotification?.('Transaction removed from database.', 'success');
+                                  fetchCloudData?.();
+                                };
+                                if (confirmAction) {
+                                  confirmAction({
+                                    title: 'Delete Transaction',
+                                    message: `Remove LKR ${(Number(p.amount) || 0).toLocaleString()} payment transaction permanently?`,
+                                    onConfirm: doDel,
+                                  });
+                                } else if (window.confirm('Remove this transaction permanently?')) {
+                                  doDel();
+                                }
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      <>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
         {/* Step 1: Select Customer */}
         <div className="glass-panel lg:col-span-1">
@@ -409,6 +656,48 @@ const Payments = () => {
                           value={reference}
                           onChange={e => setReference(e.target.value)}
                         />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">Paid Date</label>
+                        <DatePicker
+                          value={payDate}
+                          onChange={(val) => setPayDate(val)}
+                          placeholder="Select paid date"
+                        />
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label className="form-label">Paid Time</label>
+                        <input
+                          type="time"
+                          className="form-input"
+                          value={payTime}
+                          onChange={(e) => setPayTime(e.target.value)}
+                          style={{ height: '42px', width: '100%' }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '20px' }}>
+                      <div
+                        onClick={() => setSendReceiptSms(v => !v)}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--panel-border)', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 700, userSelect: 'none' }}
+                      >
+                        <span>Send SMS Receipt</span>
+                        <div style={{ width: '40px', height: '22px', borderRadius: '999px', background: sendReceiptSms ? '#22c55e' : '#475569', position: 'relative', transition: 'background 0.2s ease' }}>
+                          <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '2px', left: sendReceiptSms ? '20px' : '2px', transition: 'left 0.2s ease' }} />
+                        </div>
+                      </div>
+                      <div
+                        onClick={() => setAutoSendWhatsApp(v => !v)}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--panel-border)', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 700, userSelect: 'none' }}
+                      >
+                        <span>WhatsApp Receipt</span>
+                        <div style={{ width: '40px', height: '22px', borderRadius: '999px', background: autoSendWhatsApp ? '#22c55e' : '#475569', position: 'relative', transition: 'background 0.2s ease' }}>
+                          <div style={{ width: '18px', height: '18px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '2px', left: autoSendWhatsApp ? '20px' : '2px', transition: 'left 0.2s ease' }} />
+                        </div>
                       </div>
                     </div>
 
@@ -663,6 +952,8 @@ const Payments = () => {
           )}
         </div>
       </div>
+      </>
+      )}
 
       {/* RENEWAL FREQUENCY FIRST-PAYMENT PROMPT MODAL */}
       {showRenewalPrompt && typeof document !== 'undefined' && createPortal(

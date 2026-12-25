@@ -7,7 +7,7 @@ import {
   Send, Clock, History, Filter, ArrowUpDown, TrendingDown,
   Download, CheckCircle, Plus, Calendar, Tag, DollarSign, X
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { generateDebtorReportPDF } from '../utils/pdfGenerator';
 import { openWhatsApp } from '../utils/notificationService';
 import CustomSelect from '../components/CustomSelect';
@@ -19,6 +19,7 @@ const Debtors = () => {
     recordEnhancedPayment, smsConfig = {}, showNotification, sendDirectSMS 
   } = useContext(StoreContext) || {};
 
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Partially Paid' | 'Overdue' | 'Due Today' | 'Due This Week'
   const [tagFilter, setTagFilter] = useState('All');
@@ -426,10 +427,7 @@ const Debtors = () => {
                         type="button"
                         className="btn btn-primary"
                         style={{ height: '32px', padding: '0 12px', fontSize: '0.75rem', fontWeight: 800, gap: '4px' }}
-                        onClick={() => {
-                          setActivePaymentInvoice(d);
-                          setPayAmount(d.outstanding.toString());
-                        }}
+                        onClick={() => navigate(`/payments?invoiceId=${d.invoice.id}&customerId=${d.customer.id}`)}
                       >
                         <DollarSign size={13} /> Record Payment
                       </button>
@@ -496,10 +494,7 @@ const Debtors = () => {
                     type="button"
                     className="btn btn-primary"
                     style={{ height: '36px', padding: '0 14px', fontSize: '0.8rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '4px', width: '100%', justifyContent: 'center' }}
-                    onClick={() => {
-                      setActivePaymentInvoice(d);
-                      setPayAmount(d.outstanding.toString());
-                    }}
+                    onClick={() => navigate(`/payments?invoiceId=${d.invoice.id}&customerId=${d.customer.id}`)}
                   >
                     <DollarSign size={14} /> Record Payment (LKR {d.outstanding.toLocaleString()})
                   </button>
