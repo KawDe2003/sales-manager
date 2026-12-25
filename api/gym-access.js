@@ -139,6 +139,28 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, message: activeBool ? 'Account activated.' : 'Account blocked.', user: upd.rows[0] });
     }
 
+    if (action === 'update_email') {
+      const emailClean = String(body.newEmail || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+        return res.status(400).json({ ok: false, message: 'Please enter a valid email address.' });
+      }
+      const dup = await client.query(
+        `SELECT "userId" FROM "${schema}"."User" WHERE LOWER(email) = $1 AND "userId" <> $2 LIMIT 1`,
+        [emailClean, numericUserId]
+      );
+      if (dup.rowCount > 0) {
+        return res.status(409).json({ ok: false, message: 'Another account in this gym already uses that email.' });
+      }
+      const upd = await client.query(
+        `UPDATE "${schema}"."User" SET email = $1, "updatedAt" = NOW() WHERE "userId" = $2 RETURNING "userId", email, name`,
+        [emailClean, numericUserId]
+      );
+      if (upd.rowCount === 0) {
+        return res.status(404).json({ ok: false, message: 'User not found.' });
+      }
+      return res.status(200).json({ ok: true, message: 'Email updated successfully.', user: upd.rows[0] });
+    }
+
     return res.status(400).json({ ok: false, message: 'Unsupported action.' });
   } catch (err) {
     console.error('[gym-access] Error:', err.message);

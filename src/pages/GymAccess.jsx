@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   KeyRound, RefreshCw, Search, ShieldCheck, UserCheck, UserX,
-  Eye, EyeOff, Sparkles, Copy, Check, X, Lock
+  Eye, EyeOff, Sparkles, Copy, Check, X, Lock, Mail
 } from 'lucide-react';
 import CustomSelect from '../components/CustomSelect';
 import { StoreContext } from '../context/StoreContext';
@@ -23,6 +23,11 @@ export default function GymAccess() {
   const [showPassword, setShowPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [copiedPw, setCopiedPw] = useState(false);
+
+  // Change Email Modal
+  const [emailTarget, setEmailTarget] = useState(null);
+  const [newEmail, setNewEmail] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
 
   const [togglingKey, setTogglingKey] = useState(null);
 
@@ -187,6 +192,48 @@ export default function GymAccess() {
       showNotification(err.message, 'error');
     } finally {
       setTogglingKey(null);
+    }
+  };
+
+  const handleUpdateEmail = async (e) => {
+    e.preventDefault();
+    if (!emailTarget) return;
+    const trimmed = newEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      showNotification('Please enter a valid email address.', 'error');
+      return;
+    }
+
+    setSavingEmail(true);
+    try {
+      const res = await fetch('/api/gym-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_email',
+          subdomain: emailTarget.subdomain,
+          userId: emailTarget.userId,
+          newEmail: trimmed
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.message || 'Failed to update email');
+      }
+      setAccounts(prev =>
+        prev.map(item =>
+          item.subdomain === emailTarget.subdomain && item.userId === emailTarget.userId
+            ? { ...item, email: trimmed }
+            : item
+        )
+      );
+      showNotification(`Email updated to ${trimmed}`, 'success');
+      setEmailTarget(null);
+      setNewEmail('');
+    } catch (err) {
+      showNotification(err.message, 'error');
+    } finally {
+      setSavingEmail(false);
     }
   };
 
@@ -392,6 +439,18 @@ export default function GymAccess() {
                             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                               <button
                                 type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                onClick={() => {
+                                  setEmailTarget(acc);
+                                  setNewEmail(acc.email || '');
+                                }}
+                              >
+                                <Mail size={13} />
+                                Edit Email
+                              </button>
+                              <button
+                                type="button"
                                 className="btn btn-primary"
                                 style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                                 onClick={() => {
@@ -427,6 +486,67 @@ export default function GymAccess() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Change Email Modal */}
+      {emailTarget && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.65)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '16px'
+          }}
+        >
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '440px', padding: '24px', position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setEmailTarget(null)}
+              style={{ position: 'absolute', right: '16px', top: '16px', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+            >
+              <X size={18} />
+            </button>
+
+            <h2 style={{ margin: '0 0 6px', fontSize: '1.15rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Mail size={18} color="var(--accent-primary)" />
+              Change Email
+            </h2>
+            <p style={{ margin: '0 0 18px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              <strong>{emailTarget.name}</strong> ({emailTarget.role}) &bull; {emailTarget.gymName}
+            </p>
+
+            <form onSubmit={handleUpdateEmail} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  NEW EMAIL ADDRESS
+                </label>
+                <input
+                  type="email"
+                  className="form-input"
+                  value={newEmail}
+                  onChange={e => setNewEmail(e.target.value)}
+                  placeholder="Enter new email..."
+                  required
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setEmailTarget(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingEmail}>
+                  {savingEmail ? 'Saving...' : 'Update Email'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
