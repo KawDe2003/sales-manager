@@ -4820,7 +4820,9 @@ export default function StoreContextProvider({ children }) {
     const receiptNumber = `REC-${receiptSeq}`;
     const paymentId = uuidv4();
     const paymentTimestamp = timestamp && !isNaN(new Date(timestamp).getTime()) ? new Date(timestamp).toISOString() : new Date().toISOString();
-    const staffName = recordedBy || user?.name || user?.email || 'Staff';
+    const metaName = user?.user_metadata?.full_name || user?.user_metadata?.name || '';
+    const safeUserName = user?.name && String(user.name).toLowerCase() !== 'user' ? user.name : '';
+    const staffName = recordedBy || metaName || safeUserName || user?.email || 'Accounts Desk';
 
     const newPayment = {
       id: paymentId,

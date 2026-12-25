@@ -2056,7 +2056,11 @@ export const generatePaymentReceiptPDF = (paymentData = {}, arg2 = {}, arg3 = {}
     doc.text('Recorded By:', pageWidth - 86, currentY + 23);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 41, 59);
-    doc.text(paymentData.recordedBy || 'Accounts Desk', pageWidth - 18, currentY + 23, { align: 'right' });
+    const rawRecorder = String(paymentData.recordedBy || '').trim();
+    const displayRecorder = (!rawRecorder || rawRecorder.toLowerCase() === 'user' || rawRecorder.toLowerCase() === 'staff')
+      ? (savedConfig?.companyName ? `${savedConfig.companyName} Accounts Desk` : 'Accounts Desk')
+      : rawRecorder;
+    doc.text(displayRecorder, pageWidth - 18, currentY + 23, { align: 'right' });
 
     // Official Notes & Signatures
     currentY += 40;

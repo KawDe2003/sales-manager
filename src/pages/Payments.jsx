@@ -168,7 +168,7 @@ const Payments = () => {
     const payRef = payData.reference ? ` (Ref: ${payData.reference})` : '';
     const dateStr = new Date(payData.timestamp || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
     const company = smsConfig?.companyName || 'Seynex Technology';
-    const receiptLink = `${window.location.origin}/share/receipt/${receiptNo}`;
+    const receiptLink = `${window.location.origin}/share/receipt/${payData.id || receiptNo}`;
 
     return `*OFFICIAL PAYMENT RECEIPT*\n` +
       `*Receipt #:* ${receiptNo}\n` +
@@ -191,7 +191,7 @@ const Payments = () => {
     }
     const receiptNo = payData.receiptNumber || 'REC';
     const payAmount = Number(payData.amount || 0);
-    const receiptLink = `${window.location.origin}/share/receipt/${receiptNo}`;
+    const receiptLink = `${window.location.origin}/share/receipt/${payData.id || receiptNo}`;
     const smsMsg = `Payment confirmed! LKR ${payAmount.toLocaleString()} credited for ${custData?.gymName || 'Client'}. Receipt #${receiptNo}. View receipt: ${receiptLink} - ${smsConfig?.companyName || 'Seynex'}`;
 
     if (sendDirectSMS) {

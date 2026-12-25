@@ -334,32 +334,81 @@ const SharedDocument = () => {
           }
           let payMatch = allPayments.find(p => p.id === id || p.receiptNumber === id || String(p.receiptNumber).toLowerCase() === String(id).toLowerCase());
 
-          if (!payMatch && isUUID) {
-            const { data } = await activeClient.from('payments').select('*').eq('id', id).maybeSingle();
-            if (data) {
-              payMatch = {
-                ...data,
-                receiptNumber: `REC-${String(data.id).slice(0, 6).toUpperCase()}`,
-                amount: data.amount,
-                timestamp: data.payment_timestamp,
-                method: data.payment_type
-              };
+          if (!payMatch) {
+            if (isUUID) {
+              const { data } = await activeClient.from('payments').select('*').eq('id', id).maybeSingle();
+              if (data) {
+                payMatch = {
+                  ...data,
+                  receiptNumber: data.receipt_number || `REC-${String(data.id).slice(0, 6).toUpperCase()}`,
+                  amount: data.amount,
+                  timestamp: data.payment_timestamp,
+                  method: data.payment_type,
+                  documentId: data.document_id || data.invoice_id,
+                  customerId: data.customer_id
+                };
+              }
+            } else {
+              // Support sequential receipt links like REC-1001, REC-1002
+              const recMatch = String(id).match(/^REC-(\d+)$/i);
+              const { data: rows } = await activeClient.from('payments').select('*').order('payment_timestamp', { ascending: true });
+              if (Array.isArray(rows) && rows.length > 0) {
+                let matchedRow = rows.find(r => String(r.receipt_number || '').toLowerCase() === String(id).toLowerCase());
+                if (!matchedRow && recMatch) {
+                  const seqIdx = parseInt(recMatch[1], 10) - 1001;
+                  if (seqIdx >= 0 && seqIdx < rows.length) matchedRow = rows[seqIdx];
+                }
+                if (matchedRow) {
+                  payMatch = {
+                    ...matchedRow,
+                    receiptNumber: matchedRow.receipt_number || id,
+                    amount: matchedRow.amount,
+                    timestamp: matchedRow.payment_timestamp,
+                    method: matchedRow.payment_type,
+                    documentId: matchedRow.document_id || matchedRow.invoice_id,
+                    customerId: matchedRow.customer_id
+                  };
+                }
+              }
             }
           }
 
           if (payMatch) {
-            const inv = invoices.find(i => i.id === payMatch.documentId) || {};
-            const cust = customers.find(c => c.id === (payMatch.customerId || inv.customerId)) || {};
-            const clientTitle = cust.gymName || cust.name || inv.customerName || 'Valued Client';
+            let inv = invoices.find(i => String(i.id) === String(payMatch.documentId)) || null;
+            if (!inv && payMatch.documentId) {
+              try {
+                const { data: invRow } = await activeClient.from('invoices').select('*').eq('id', payMatch.documentId).maybeSingle();
+                if (invRow) {
+                  inv = {
+                    ...invRow,
+                    invoiceNumber: invRow.invoice_number,
+                    customerId: invRow.customer_id,
+                    dueDate: invRow.due_date,
+                    amount: Number(invRow.amount) || 0
+                  };
+                }
+              } catch (e) {}
+            }
+            const targetCustId = payMatch.customerId || inv?.customerId;
+            let cust = customers.find(c => String(c.id) === String(targetCustId)) || null;
+            if (!cust && targetCustId) {
+              try {
+                const { data: custRow } = await activeClient.from('customers').select('*').eq('id', targetCustId).maybeSingle();
+                if (custRow) {
+                  cust = { ...custRow, gymName: custRow.gym_name || custRow.name };
+                }
+              } catch (e) {}
+            }
+            const clientTitle = cust?.gymName || cust?.name || inv?.prospect_name || inv?.customerName || 'Valued Client';
             setCustomerName(clientTitle);
             foundDoc = {
               ...payMatch,
               isReceipt: true,
-              invoiceNumber: payMatch.invoiceNumber || inv.invoiceNumber || '',
+              invoiceNumber: payMatch.invoiceNumber || inv?.invoiceNumber || '',
               customerName: clientTitle,
               gymName: clientTitle,
-              invoiceData: inv,
-              customerData: cust,
+              invoiceData: inv || {},
+              customerData: cust || {},
               amount: payMatch.amount,
               paymentMethod: payMatch.method || payMatch.payment_type || 'Cash',
               receiptNumber: payMatch.receiptNumber || 'REC-001',

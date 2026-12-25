@@ -171,7 +171,7 @@ const Debtors = () => {
         const paidAmt = parseFloat(payAmount);
         const receiptNo = result.receiptNumber || result.receipt_number || 'REC';
         const remBal = Math.max(0, (activePaymentInvoice.outstanding || 0) - paidAmt);
-        const receiptLink = `${window.location.origin}/share/receipt/${receiptNo}`;
+        const receiptLink = `${window.location.origin}/share/receipt/${result.payment?.id || result.id || receiptNo}`;
         const company = smsConfig?.companyName || 'Seynex Technology';
         const receiptMsg =
           `OFFICIAL PAYMENT RECEIPT - ${company}\n` +
