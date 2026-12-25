@@ -4796,7 +4796,7 @@ export default function StoreContextProvider({ children }) {
   };
 
   // Enhanced Payment Recording supporting Full/Partial, Receipts, Renewal Frequency
-  const recordEnhancedPayment = async ({ customerId, documentId, amount, method = 'Cash', reference = '', notes = '', renewalFrequency = null, recordedBy = null }) => {
+  const recordEnhancedPayment = async ({ customerId, documentId, amount, method = 'Cash', reference = '', notes = '', renewalFrequency = null, recordedBy = null, timestamp = null }) => {
     const paymentAmount = Number(amount) || 0;
     if (paymentAmount <= 0) {
       showNotification('Payment amount must be greater than zero.', 'error');
@@ -4819,7 +4819,7 @@ export default function StoreContextProvider({ children }) {
     const receiptSeq = (payments.length + 1001).toString();
     const receiptNumber = `REC-${receiptSeq}`;
     const paymentId = uuidv4();
-    const paymentTimestamp = new Date().toISOString();
+    const paymentTimestamp = timestamp && !isNaN(new Date(timestamp).getTime()) ? new Date(timestamp).toISOString() : new Date().toISOString();
     const staffName = recordedBy || user?.name || user?.email || 'Staff';
 
     const newPayment = {

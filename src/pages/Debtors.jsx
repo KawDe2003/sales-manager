@@ -9,12 +9,14 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { generateDebtorReportPDF } from '../utils/pdfGenerator';
+import { openWhatsApp } from '../utils/notificationService';
 import CustomSelect from '../components/CustomSelect';
+import DatePicker from '../components/DatePicker';
 
 const Debtors = () => {
   const { 
     customers = [], invoices = [], payments = [], 
-    recordEnhancedPayment, smsConfig = {}, showNotification 
+    recordEnhancedPayment, smsConfig = {}, showNotification, sendDirectSMS 
   } = useContext(StoreContext) || {};
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -27,6 +29,13 @@ const Debtors = () => {
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('Cash');
   const [payRef, setPayRef] = useState('');
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [payTime, setPayTime] = useState(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
+  const [sendReceiptSms, setSendReceiptSms] = useState(true);
+  const [sendReceiptWhatsApp, setSendReceiptWhatsApp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // --- LOGIC: AGGREGATE DEBTORS (ALL INVOICES WITH OUTSTANDING > 0) ---
@@ -141,17 +150,50 @@ const Debtors = () => {
 
     setIsSubmitting(true);
     try {
+      const datePart = payDate || new Date().toISOString().split('T')[0];
+      const timePart = payTime || '00:00';
+      const combinedTimestamp = new Date(`${datePart}T${timePart}:00`).toISOString();
+
       const result = await recordEnhancedPayment({
         customerId: activePaymentInvoice.customer.id,
         documentId: activePaymentInvoice.invoice.id,
         amount: parseFloat(payAmount),
         method: payMethod,
         reference: payRef,
+        timestamp: combinedTimestamp,
         notes: `Recorded directly via Debtors Outstanding list`
       });
 
       if (result) {
-        showNotification(`Payment of LKR ${parseFloat(payAmount).toLocaleString()} recorded. Balance updated.`, 'success');
+        const cust = activePaymentInvoice.customer || {};
+        const inv = activePaymentInvoice.invoice || {};
+        const paidAmt = parseFloat(payAmount);
+        const receiptNo = result.receiptNumber || result.receipt_number || 'REC';
+        const remBal = Math.max(0, (activePaymentInvoice.outstanding || 0) - paidAmt);
+        const receiptLink = `${window.location.origin}/share/receipt/${receiptNo}`;
+        const company = smsConfig?.companyName || 'Seynex Technology';
+        const receiptMsg =
+          `OFFICIAL PAYMENT RECEIPT - ${company}\n` +
+          `Receipt #: ${receiptNo}\n` +
+          `Invoice #: ${inv.invoiceNumber || ''}\n` +
+          `Customer: ${cust.gymName || cust.name || ''}\n` +
+          `Paid: LKR ${paidAmt.toLocaleString()} (${payMethod})\n` +
+          `Date: ${datePart} ${timePart}\n` +
+          `Remaining Balance: LKR ${remBal.toLocaleString()}\n` +
+          `View Receipt: ${receiptLink}`;
+
+        if (sendReceiptSms && cust.phone && typeof sendDirectSMS === 'function') {
+          try {
+            await sendDirectSMS(cust.phone, receiptMsg);
+          } catch (smsErr) {
+            console.warn('[Debtors] Receipt SMS error:', smsErr);
+          }
+        }
+        if (sendReceiptWhatsApp && cust.phone) {
+          openWhatsApp(cust.phone, receiptMsg);
+        }
+
+        showNotification(`Payment of LKR ${paidAmt.toLocaleString()} recorded. Receipt #${receiptNo} ready.`, 'success');
         setActivePaymentInvoice(null);
         setPayAmount('');
         setPayRef('');
@@ -538,7 +580,28 @@ const Debtors = () => {
                 />
               </div>
 
-              <div className="form-group mb-6">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Paid Date</label>
+                  <DatePicker
+                    value={payDate}
+                    onChange={(val) => setPayDate(val)}
+                    placeholder="Select paid date"
+                  />
+                </div>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Paid Time</label>
+                  <input
+                    type="time"
+                    className="form-input"
+                    value={payTime}
+                    onChange={(e) => setPayTime(e.target.value)}
+                    style={{ height: '42px', width: '100%' }}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group mb-4">
                 <label className="form-label">Reference Number (Optional)</label>
                 <input 
                   type="text"
@@ -547,6 +610,27 @@ const Debtors = () => {
                   value={payRef}
                   onChange={e => setPayRef(e.target.value)}
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '20px' }}>
+                <div
+                  onClick={() => setSendReceiptSms(v => !v)}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--panel-border)', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 700, userSelect: 'none' }}
+                >
+                  <span>Send SMS Receipt</span>
+                  <div style={{ width: '36px', height: '20px', borderRadius: '999px', background: sendReceiptSms ? '#22c55e' : '#475569', position: 'relative', transition: 'background 0.2s ease' }}>
+                    <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '2px', left: sendReceiptSms ? '18px' : '2px', transition: 'left 0.2s ease' }} />
+                  </div>
+                </div>
+                <div
+                  onClick={() => setSendReceiptWhatsApp(v => !v)}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--panel-border)', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 700, userSelect: 'none' }}
+                >
+                  <span>WhatsApp Receipt</span>
+                  <div style={{ width: '36px', height: '20px', borderRadius: '999px', background: sendReceiptWhatsApp ? '#22c55e' : '#475569', position: 'relative', transition: 'background 0.2s ease' }}>
+                    <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#fff', position: 'absolute', top: '2px', left: sendReceiptWhatsApp ? '18px' : '2px', transition: 'left 0.2s ease' }} />
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-end gap-3">
