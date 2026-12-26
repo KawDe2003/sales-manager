@@ -2897,7 +2897,7 @@ export default function StoreContextProvider({ children }) {
             due.setHours(0, 0, 0, 0);
             if (due < todayDate) {
               parsed.status = 'Overdue';
-              supabase.from('invoices').update({ status: 'Overdue' }).eq('id', parsed.id).catch(e => console.warn(e));
+              supabase.from('invoices').update({ status: 'Overdue' }).eq('id', parsed.id).then(null, e => console.warn(e));
             }
           }
           return parsed;
