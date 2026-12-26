@@ -81,6 +81,96 @@ function gymStatsDevPlugin() {
           res.end(JSON.stringify({ ok: false, message: err.message }));
         }
       });
+      server.middlewares.use('/api/gym-memberships', async (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return next();
+        try {
+          let rawBody = '';
+          if (req.method === 'POST') {
+            rawBody = await new Promise((resolve) => {
+              let data = '';
+              req.on('data', chunk => { data += chunk; });
+              req.on('end', () => resolve(data));
+            });
+          }
+          req.body = rawBody;
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          req.query = Object.fromEntries(urlObj.searchParams.entries());
+          const { default: handler } = await import('./api/gym-memberships.js');
+          const mockRes = {
+            setHeader(k, v) { res.setHeader(k, v); },
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
+      server.middlewares.use('/api/gym-attendance', async (req, res, next) => {
+        if (req.method !== 'GET') return next();
+        try {
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          req.query = Object.fromEntries(urlObj.searchParams.entries());
+          const { default: handler } = await import('./api/gym-attendance.js');
+          const mockRes = {
+            setHeader(k, v) { res.setHeader(k, v); },
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
+      server.middlewares.use('/api/gym-sms', async (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'POST') return next();
+        try {
+          let rawBody = '';
+          if (req.method === 'POST') {
+            rawBody = await new Promise((resolve) => {
+              let data = '';
+              req.on('data', chunk => { data += chunk; });
+              req.on('end', () => resolve(data));
+            });
+          }
+          req.body = rawBody;
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          req.query = Object.fromEntries(urlObj.searchParams.entries());
+          const { default: handler } = await import('./api/gym-sms.js');
+          const mockRes = {
+            setHeader(k, v) { res.setHeader(k, v); },
+            status(code) {
+              res.statusCode = code;
+              return this;
+            },
+            json(data) {
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify(data));
+            },
+          };
+          await handler(req, mockRes);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, message: err.message }));
+        }
+      });
     },
   };
 }

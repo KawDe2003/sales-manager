@@ -1,13 +1,17 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   KeyRound, RefreshCw, Search, ShieldCheck, UserCheck, UserX,
-  Eye, EyeOff, Sparkles, Copy, Check, X, Lock, Mail
+  Eye, EyeOff, Sparkles, Copy, Check, X, Lock, Mail, UserPlus, Trash2
 } from 'lucide-react';
 import CustomSelect from '../components/CustomSelect';
+import GymMembershipsTab from '../components/GymMembershipsTab';
+import GymAttendanceTab from '../components/GymAttendanceTab';
+import GymSmsTab from '../components/GymSmsTab';
 import { StoreContext } from '../context/StoreContext';
 
 export default function GymAccess() {
   const { showNotification } = useContext(StoreContext);
+  const [activeTab, setActiveTab] = useState('accounts');
   const [gyms, setGyms] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,6 +32,15 @@ export default function GymAccess() {
   const [emailTarget, setEmailTarget] = useState(null);
   const [newEmail, setNewEmail] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
+
+  // Add Account Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [addGym, setAddGym] = useState('');
+  const [addRole, setAddRole] = useState('Trainer');
+  const [addName, setAddName] = useState('');
+  const [addEmail, setAddEmail] = useState('');
+  const [addPassword, setAddPassword] = useState('');
+  const [creatingUser, setCreatingUser] = useState(false);
 
   const [togglingKey, setTogglingKey] = useState(null);
 
@@ -237,6 +250,63 @@ export default function GymAccess() {
     }
   };
 
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    const targetSub = addGym || gyms[0]?.subdomain || '';
+    if (!targetSub) {
+      showNotification('Please select a gym.', 'error');
+      return;
+    }
+    setCreatingUser(true);
+    try {
+      const res = await fetch('/api/gym-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_user',
+          subdomain: targetSub,
+          role: addRole,
+          name: addName.trim(),
+          email: addEmail.trim().toLowerCase(),
+          password: addPassword
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.message || 'Failed to create account');
+      showNotification(`${addRole} account created for ${addName.trim()}`, 'success');
+      setShowAddModal(false);
+      setAddName('');
+      setAddEmail('');
+      setAddPassword('');
+      await fetchData();
+    } catch (err) {
+      showNotification(err.message, 'error');
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async (acc) => {
+    if (!window.confirm(`Permanently remove login access for ${acc.name} (${acc.role}) from ${acc.gymName}?`)) return;
+    try {
+      const res = await fetch('/api/gym-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'delete_user',
+          subdomain: acc.subdomain,
+          userId: acc.userId
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.message || 'Failed to remove access');
+      setAccounts(prev => prev.filter(item => !(item.subdomain === acc.subdomain && item.userId === acc.userId)));
+      showNotification(`Removed login access for ${acc.name}`, 'success');
+    } catch (err) {
+      showNotification(err.message, 'error');
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
@@ -251,17 +321,74 @@ export default function GymAccess() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={fetchData}
-          disabled={loading}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-        >
-          <RefreshCw size={15} className={loading ? 'spin' : ''} />
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="dash-segmented">
+            <button
+              type="button"
+              onClick={() => setActiveTab('accounts')}
+              className={`dash-seg-btn ${activeTab === 'accounts' ? 'active' : ''}`}
+            >
+              Admins &amp; Trainers
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('memberships')}
+              className={`dash-seg-btn ${activeTab === 'memberships' ? 'active' : ''}`}
+            >
+              Gym Memberships
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('attendance')}
+              className={`dash-seg-btn ${activeTab === 'attendance' ? 'active' : ''}`}
+            >
+              Attendance Report
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('sms')}
+              className={`dash-seg-btn ${activeTab === 'sms' ? 'active' : ''}`}
+            >
+              Bulk SMS &amp; Balances
+            </button>
+          </div>
+          {activeTab === 'accounts' && (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setAddGym(selectedGym !== 'ALL' ? selectedGym : (gyms[0]?.subdomain || ''));
+                  setShowAddModal(true);
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <UserPlus size={15} />
+                Add Admin / Trainer
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={fetchData}
+                disabled={loading}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+              >
+                <RefreshCw size={15} className={loading ? 'spin' : ''} />
+                {loading ? 'Refreshing...' : 'Refresh'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {activeTab === 'memberships' ? (
+        <GymMembershipsTab />
+      ) : activeTab === 'attendance' ? (
+        <GymAttendanceTab />
+      ) : activeTab === 'sms' ? (
+        <GymSmsTab />
+      ) : (
+        <>
 
       {/* Summary Pills */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
@@ -476,6 +603,15 @@ export default function GymAccess() {
                               >
                                 {togglingKey === key ? 'Saving...' : acc.isActive ? 'Block' : 'Activate'}
                               </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => handleDeleteUser(acc)}
+                                title="Remove login access"
+                                style={{ padding: '6px 9px', color: '#ef4444' }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -486,6 +622,104 @@ export default function GymAccess() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Add Admin / Trainer Modal */}
+      {showAddModal && (
+        <div
+          className="app-modal-backdrop"
+          onClick={() => setShowAddModal(false)}
+          style={{ zIndex: 999999 }}
+        >
+          <div
+            className="app-modal-dialog"
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              padding: '22px',
+              position: 'relative'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              aria-label="Close"
+              style={{
+                position: 'absolute', right: '16px', top: '16px',
+                width: '32px', height: '32px', borderRadius: '8px',
+                border: '1px solid var(--border)', background: 'var(--surface-2)',
+                color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+              }}
+            >
+              <X size={16} />
+            </button>
+
+            <h2 style={{ margin: '0 0 14px', fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)' }}>
+              <UserPlus size={18} color="var(--accent)" />
+              Add Admin / Trainer Access
+            </h2>
+
+            <form onSubmit={handleCreateUser} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>GYM</label>
+                <CustomSelect
+                  value={addGym}
+                  onChange={setAddGym}
+                  options={gyms.map(g => ({ value: g.subdomain, label: `${g.name} (${g.subdomain})` }))}
+                  placeholder="Select gym"
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>ROLE</label>
+                <CustomSelect
+                  value={addRole}
+                  onChange={setAddRole}
+                  options={[
+                    { value: 'Trainer', label: 'Trainer' },
+                    { value: 'Admin', label: 'Admin' },
+                    { value: 'Superadmin', label: 'Superadmin' }
+                  ]}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>FULL NAME</label>
+                <input type="text" className="form-input" value={addName} onChange={e => setAddName(e.target.value)} required placeholder="e.g. Kamal Perera" style={{ width: '100%' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>LOGIN EMAIL</label>
+                <input type="email" className="form-input" value={addEmail} onChange={e => setAddEmail(e.target.value)} required placeholder="name@example.com" style={{ width: '100%' }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>PASSWORD (MIN 6 CHARS)</label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input type="text" className="form-input" value={addPassword} onChange={e => setAddPassword(e.target.value)} required minLength={6} placeholder="Enter password..." style={{ flex: 1 }} />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#';
+                      let pw = '';
+                      for (let i = 0; i < 10; i++) pw += chars.charAt(Math.floor(Math.random() * chars.length));
+                      setAddPassword(pw);
+                    }}
+                  >
+                    <Sparkles size={14} /> Generate
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={creatingUser}>
+                  {creatingUser ? 'Creating...' : 'Create Account'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -641,6 +875,8 @@ export default function GymAccess() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

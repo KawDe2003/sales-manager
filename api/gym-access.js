@@ -103,13 +103,59 @@ export default async function handler(req, res) {
     if (!gym) {
       return res.status(400).json({ ok: false, message: 'Invalid or unknown gym subdomain.' });
     }
+    const schema = `gym_${gym.subdomain}`;
+
+    if (action === 'create_user') {
+      const cleanName = String(body.name || '').trim();
+      const emailClean = String(body.email || '').trim().toLowerCase();
+      const pw = String(body.password || '');
+      const roleName = String(body.role || 'Trainer').trim();
+      const allowedRoles = ['Superadmin', 'Admin', 'Trainer'];
+
+      if (!cleanName) {
+        return res.status(400).json({ ok: false, message: 'Name is required.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+        return res.status(400).json({ ok: false, message: 'Please enter a valid email address.' });
+      }
+      if (pw.length < 6) {
+        return res.status(400).json({ ok: false, message: 'Password must be at least 6 characters.' });
+      }
+      if (!allowedRoles.includes(roleName)) {
+        return res.status(400).json({ ok: false, message: 'Invalid role selected.' });
+      }
+
+      const roleRes = await client.query(
+        `SELECT "roleId" FROM "${schema}"."Role" WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+        [roleName]
+      );
+      if (roleRes.rowCount === 0) {
+        return res.status(400).json({ ok: false, message: `Role "${roleName}" not found in this gym.` });
+      }
+      const roleId = roleRes.rows[0].roleId;
+
+      const dup = await client.query(
+        `SELECT "userId" FROM "${schema}"."User" WHERE LOWER(email) = $1 LIMIT 1`,
+        [emailClean]
+      );
+      if (dup.rowCount > 0) {
+        return res.status(409).json({ ok: false, message: 'An account with this email already exists in this gym.' });
+      }
+
+      const hashed = await bcrypt.hash(pw, 10);
+      const ins = await client.query(
+        `INSERT INTO "${schema}"."User" ("roleId", name, email, password, "isActive", "createdAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, true, NOW(), NOW())
+         RETURNING "userId", name, email, "isActive"`,
+        [roleId, cleanName, emailClean, hashed]
+      );
+      return res.status(201).json({ ok: true, message: `${roleName} account created.`, user: ins.rows[0] });
+    }
 
     const numericUserId = Number(userId);
     if (!Number.isInteger(numericUserId) || numericUserId <= 0) {
       return res.status(400).json({ ok: false, message: 'Invalid userId.' });
     }
-
-    const schema = `gym_${gym.subdomain}`;
 
     if (action === 'reset_password') {
       const pw = String(newPassword || '');
@@ -159,6 +205,17 @@ export default async function handler(req, res) {
         return res.status(404).json({ ok: false, message: 'User not found.' });
       }
       return res.status(200).json({ ok: true, message: 'Email updated successfully.', user: upd.rows[0] });
+    }
+
+    if (action === 'delete_user') {
+      const del = await client.query(
+        `DELETE FROM "${schema}"."User" WHERE "userId" = $1 RETURNING "userId", email, name`,
+        [numericUserId]
+      );
+      if (del.rowCount === 0) {
+        return res.status(404).json({ ok: false, message: 'User not found.' });
+      }
+      return res.status(200).json({ ok: true, message: 'Login access removed.', user: del.rows[0] });
     }
 
     return res.status(400).json({ ok: false, message: 'Unsupported action.' });
