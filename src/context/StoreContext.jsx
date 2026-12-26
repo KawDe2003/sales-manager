@@ -4164,8 +4164,7 @@ export default function StoreContextProvider({ children }) {
       setCloudSyncStatus('syncing');
       await Promise.allSettled([
         supabase.from('quotations').delete().eq('id', toUuid(id)),
-        supabase.from('quotations').delete().eq('id', id),
-        q?.quoteNumber ? supabase.from('quotations').delete().eq('quote_number', q.quoteNumber) : Promise.resolve()
+        supabase.from('quotations').delete().eq('id', id)
       ]);
       setCloudSyncStatus('synced');
       setLastSyncTime(new Date());
