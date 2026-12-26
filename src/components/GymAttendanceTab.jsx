@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Search, Download, Printer } from 'lucide-react';
 import CustomSelect from './CustomSelect';
+import { downloadFriendlyCSV, excelPhone, prettyDate, prettyTime } from '../utils/csvExport';
 
 const getToday = () => new Date().toISOString().split('T')[0];
 const getDaysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().split('T')[0];
@@ -119,32 +120,48 @@ export default function GymAttendanceTab() {
   };
 
   const handleExportCSV = () => {
-    let csv = '';
+    const gymLabel = (gyms.find(g => g.subdomain === selectedGym)?.name || selectedGym || 'Gym').replace(/[^a-zA-Z0-9]+/g, '_');
     if (viewMode === 'summary') {
-      const header = 'Date,Member ID,Member Name,Phone,In Time,Out Time,Duration,Scans';
-      const rows = dailySummaryRows.map(s => {
-        const name = `"${String(s.memberName || '').replace(/"/g, '""')}"`;
-        const outStr = s.scans > 1 ? formatTime(s.outMs) : '';
-        const durStr = s.scans > 1 ? formatDuration(s.inMs, s.outMs, s.scans) : '';
-        return `"${s.date}",${s.memberId || ''},${name},"${s.memberPhone || ''}","${formatTime(s.inMs)}","${outStr}","${durStr}",${s.scans}`;
+      downloadFriendlyCSV({
+        filename: `${gymLabel}_Attendance_Summary_${fromDate}_to_${toDate}.csv`,
+        headers: ['#', 'Date', 'Member ID', 'Member Name', 'Phone Number', 'In Time', 'Out Time', 'Duration', 'Total Punches'],
+        rows: dailySummaryRows.map((s, idx) => [
+          idx + 1,
+          prettyDate(s.date),
+          s.memberId || '',
+          s.memberName,
+          excelPhone(s.memberPhone),
+          prettyTime(s.inMs),
+          s.scans > 1 ? prettyTime(s.outMs) : 'Single punch',
+          s.scans > 1 ? formatDuration(s.inMs, s.outMs, s.scans) : '',
+          s.scans
+        ]),
+        footerRows: [
+          ['Report Range', `${prettyDate(fromDate)} to ${prettyDate(toDate)}`],
+          ['Total Entries', dailySummaryRows.length],
+          ['Total Check-ins', summary.totalCheckIns],
+          ['Unique Members', summary.uniqueMembers]
+        ]
       });
-      csv = [header, ...rows].join('\n');
     } else {
-      const header = 'Date & Time,Member ID,Member Name,Phone,Device Attendance ID';
-      const rows = filtered.map(r => {
-        const dt = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';
-        const name = `"${String(r.memberName || '').replace(/"/g, '""')}"`;
-        return `"${dt}",${r.memberId || ''},${name},"${r.memberPhone || ''}","${r.deviceAttendanceId || ''}"`;
+      downloadFriendlyCSV({
+        filename: `${gymLabel}_Attendance_Full_Logs_${fromDate}_to_${toDate}.csv`,
+        headers: ['#', 'Date', 'Time', 'Member ID', 'Member Name', 'Phone Number', 'Device Ref'],
+        rows: filtered.map((r, idx) => [
+          idx + 1,
+          prettyDate(r.timestamp),
+          prettyTime(r.timestamp),
+          r.memberId || '',
+          r.memberName || `Member #${r.memberId}`,
+          excelPhone(r.memberPhone),
+          r.deviceAttendanceId || ''
+        ]),
+        footerRows: [
+          ['Report Range', `${prettyDate(fromDate)} to ${prettyDate(toDate)}`],
+          ['Total Scans', filtered.length]
+        ]
       });
-      csv = [header, ...rows].join('\n');
     }
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Attendance_${viewMode}_${selectedGym || 'gym'}_${fromDate}_to_${toDate}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (

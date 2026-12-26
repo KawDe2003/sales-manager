@@ -1,7 +1,8 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   KeyRound, RefreshCw, Search, ShieldCheck, UserCheck, UserX,
-  Eye, EyeOff, Sparkles, Copy, Check, X, Lock, Mail, UserPlus, Trash2
+  Eye, EyeOff, Sparkles, Copy, Check, X, Lock, Mail, UserPlus, Trash2,
+  Users, CalendarCheck, MessageSquare
 } from 'lucide-react';
 import CustomSelect from '../components/CustomSelect';
 import GymMembershipsTab from '../components/GymMembershipsTab';
@@ -328,28 +329,28 @@ export default function GymAccess() {
               onClick={() => setActiveTab('accounts')}
               className={`dash-seg-btn ${activeTab === 'accounts' ? 'active' : ''}`}
             >
-              Admins &amp; Trainers
+              <KeyRound size={13} /> Admins &amp; Trainers
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('memberships')}
               className={`dash-seg-btn ${activeTab === 'memberships' ? 'active' : ''}`}
             >
-              Gym Memberships
+              <Users size={13} /> Memberships
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('attendance')}
               className={`dash-seg-btn ${activeTab === 'attendance' ? 'active' : ''}`}
             >
-              Attendance Report
+              <CalendarCheck size={13} /> Attendance
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('sms')}
               className={`dash-seg-btn ${activeTab === 'sms' ? 'active' : ''}`}
             >
-              Bulk SMS &amp; Balances
+              <MessageSquare size={13} /> Bulk SMS
             </button>
           </div>
           {activeTab === 'accounts' && (
@@ -390,18 +391,18 @@ export default function GymAccess() {
       ) : (
         <>
 
-      {/* Summary Pills */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+      {/* Unified Hairline Stat Strip (Zero Orphan Cards on Mobile) */}
+      <div className="gym-stat-strip">
         {[
-          { label: 'Total Accounts', value: stats.total, color: 'var(--accent-primary)' },
-          { label: 'Active Logins', value: stats.active, color: '#22c55e' },
+          { label: 'Total', value: stats.total, color: 'var(--accent)' },
+          { label: 'Active', value: stats.active, color: '#10b981' },
           { label: 'Blocked', value: stats.blocked, color: '#ef4444' },
-          { label: 'Admins', value: stats.admins, color: '#a855f7' },
+          { label: 'Admins', value: stats.admins, color: '#8b5cf6' },
           { label: 'Trainers', value: stats.trainers, color: '#3b82f6' }
         ].map(stat => (
-          <div key={stat.label} className="glass-panel" style={{ padding: '14px 16px' }}>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{stat.label}</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 800, color: stat.color, marginTop: '4px' }}>{stat.value}</div>
+          <div key={stat.label} className="gym-stat-cell">
+            <div className="gym-stat-label">{stat.label}</div>
+            <div className="gym-stat-value" style={{ color: stat.color }}>{stat.value}</div>
           </div>
         ))}
       </div>

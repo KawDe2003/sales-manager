@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, RefreshCw, Pencil, Trash2, X, Users, Calendar, Save, History, Download } from 'lucide-react';
 import CustomSelect from './CustomSelect';
+import { downloadFriendlyCSV, excelPhone, prettyDate } from '../utils/csvExport';
 import { StoreContext } from '../context/StoreContext';
 
 const toDateInput = (val) => {
@@ -108,22 +109,33 @@ export default function GymMembershipsTab() {
   }, [filtered]);
 
   const handleExportExpiredCSV = () => {
-    const header = 'Month,Member ID,Name,Phone,Package,Start Date,Expiry Date';
-    const rows = expiredByMonth.flatMap(group =>
-      group.items.map(m => {
-        const name = `"${String(m.name || '').replace(/"/g, '""')}"`;
-        const pkg = `"${String(m.packageName || '').replace(/"/g, '""')}"`;
-        return `"${group.label}",${m.memberId},${name},"${m.phone || ''}",${pkg},"${toDateInput(m.purchasedAt)}","${toDateInput(m.expiresAt)}"`;
-      })
-    );
-    const csv = '\uFEFF' + [header, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Expired_Members_${selectedGym || 'gym'}_By_Month.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const gymLabel = (gyms.find(g => g.subdomain === selectedGym)?.name || selectedGym || 'Gym').replace(/[^a-zA-Z0-9]+/g, '_');
+    const rows = [];
+    let idx = 1;
+    for (const group of expiredByMonth) {
+      for (const m of group.items) {
+        rows.push([
+          idx++,
+          group.label,
+          m.memberId,
+          m.name || 'Unnamed',
+          excelPhone(m.phone),
+          m.packageName || 'None',
+          prettyDate(m.purchasedAt),
+          prettyDate(m.expiresAt),
+          m.isActive ? 'Expired' : 'Inactive'
+        ]);
+      }
+    }
+    downloadFriendlyCSV({
+      filename: `${gymLabel}_Expired_Members_Monthwise.csv`,
+      headers: ['#', 'Expiry Month', 'Member ID', 'Member Name', 'Phone Number', 'Package', 'Start Date', 'Expired On', 'Status'],
+      rows,
+      footerRows: [
+        ['Total Expired Members', rows.length],
+        ['Months Covered', expiredByMonth.length]
+      ]
+    });
   };
 
   const openProfile = async (m) => {
