@@ -1,5 +1,7 @@
-import React, { useContext, useState, useMemo } from 'react';
+import React, { useContext, useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { StoreContext, DEFAULT_DASHBOARD_CONFIG } from '../context/StoreContext';
+import { useAuth } from '../context/AuthContext';
 import { 
   Users, Target, Activity, 
   TrendingUp, TrendingDown, BarChart3, Zap, ArrowUpRight, ArrowDownRight, Globe,
@@ -94,9 +96,15 @@ const Dashboard = () => {
   // --- DASHBOARD CUSTOMIZATION MODAL STATE ---
   const [showCustomizeModal, setShowCustomizeModal] = useState(false);
 
-  // --- SIMPLE VS DETAILED VIEW MODE (Default: Simple View for clarity) ---
+  // --- SIMPLE VS DETAILED VIEW MODE (Saved permanently per logged-in user) ---
+  const { user: authUser } = useAuth() || {};
+  const userPrefKey = authUser?.id || authUser?.email || 'default';
+  const simpleModeStorageKey = `dashboard_simple_mode_${String(userPrefKey).toLowerCase()}`;
+
   const [simpleMode, setSimpleMode] = useState(() => {
     try {
+      const perUser = localStorage.getItem(simpleModeStorageKey);
+      if (perUser !== null) return perUser === 'true';
       const saved = localStorage.getItem('dashboard_simple_mode');
       return saved !== null ? saved === 'true' : true;
     } catch {
@@ -104,9 +112,19 @@ const Dashboard = () => {
     }
   });
 
+  useEffect(() => {
+    try {
+      const perUser = localStorage.getItem(simpleModeStorageKey);
+      if (perUser !== null) {
+        setSimpleMode(perUser === 'true');
+      }
+    } catch {}
+  }, [simpleModeStorageKey]);
+
   const toggleSimpleMode = (val) => {
     setSimpleMode(val);
     try {
+      localStorage.setItem(simpleModeStorageKey, String(val));
       localStorage.setItem('dashboard_simple_mode', String(val));
     } catch {}
   };
@@ -844,256 +862,114 @@ const Dashboard = () => {
   return (
     <div style={{ position: 'relative', width: '100%', paddingBottom: '40px', animation: 'fadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1)' }}>
       
-      {/* HEADER WITH QUICK BUTTONS & DATE SELECTOR */}
-      <div className="page-hero" style={{ position: 'relative', zIndex: 50, paddingBottom: '20px' }}>
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 relative z-10">
+      {/* HEADER WITH COMPACT QUICK ACTIONS */}
+      <div className="dash-header">
+        <div className="dash-header-top">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <h1 className="h1 mb-1" style={{ color: 'var(--text-primary)', fontWeight: 800 }}>
-                Sales Management Dashboard
-              </h1>
-              <span style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '3px 10px',
-                borderRadius: '20px',
-                background: 'rgba(59, 130, 246, 0.15)',
-                color: '#60a5fa',
-                border: '1px solid rgba(59, 130, 246, 0.35)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em'
-              }}>
-                {activeBusiness?.name || 'Seynex Enterprises'}
-              </span>
-            </div>
-            <p className="text-secondary" style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem' }}>
-              <span style={{ 
-                width: '8px', height: '8px', borderRadius: '50%', background: 'var(--success)', 
-                boxShadow: '0 0 10px var(--success)'
-              }}></span>
-              {simpleMode ? 'Executive Performance & Operational Summary' : 'Real-Time Enterprise Financials & CRM Insights'}
+            <h1 className="h1 mb-0" style={{ color: 'var(--text-primary)', fontWeight: 800, fontSize: 'clamp(1.22rem, 2.5vw, 1.5rem)', lineHeight: 1.2 }}>
+              Dashboard
+            </h1>
+            <p className="text-secondary dash-desktop-only" style={{ fontWeight: 600, alignItems: 'center', gap: '7px', fontSize: '0.8rem', marginTop: '3px', marginBottom: 0 }}>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 8px var(--success)' }}></span>
+              {simpleMode ? 'Executive Performance Summary' : 'Real-Time Enterprise Financials & CRM Insights'}
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            {/* View Mode Toggle Switcher */}
-            <div style={{
-              display: 'inline-flex',
-              padding: '3px',
-              background: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)',
-              border: isDark ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid rgba(15, 23, 42, 0.12)',
-              borderRadius: '10px'
-            }}>
-              <button 
-                type="button"
-                onClick={() => toggleSimpleMode(true)}
-                style={{
-                  padding: '6px 13px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  borderRadius: '7px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: simpleMode ? 'var(--accent-primary, #6366f1)' : 'transparent',
-                  color: simpleMode ? '#ffffff' : 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  boxShadow: simpleMode ? '0 2px 8px rgba(99, 102, 241, 0.35)' : 'none',
-                  transition: 'all 0.18s ease'
-                }}
-              >
-                <Zap size={14} /> Simple View
-              </button>
-              <button 
-                type="button"
-                onClick={() => toggleSimpleMode(false)}
-                style={{
-                  padding: '6px 13px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  borderRadius: '7px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: !simpleMode ? 'var(--accent-primary, #6366f1)' : 'transparent',
-                  color: !simpleMode ? '#ffffff' : 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  boxShadow: !simpleMode ? '0 2px 8px rgba(99, 102, 241, 0.35)' : 'none',
-                  transition: 'all 0.18s ease'
-                }}
-              >
-                <BarChart3 size={14} /> Detailed View
-              </button>
-            </div>
-
-            <Link to="/quotations" className="btn btn-secondary" style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <FileText size={15} /> Quotes
-            </Link>
-            <Link to="/invoices" className="btn btn-secondary" style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <CreditCard size={15} /> Invoices
-            </Link>
-            <Link to="/customers" className="btn btn-primary" style={{ padding: '7px 16px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Plus size={15} /> Add Customer
-            </Link>
-            <button 
-              id="dashboard-customize-layout-btn"
-              onClick={() => setShowCustomizeModal(true)}
-              className="btn btn-secondary"
-              style={{
-                padding: '7px 12px',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-              title="Customize dashboard cards, metrics, and sales target"
-            >
-              <Sliders size={15} />
+          <div className="dash-segmented">
+            <button type="button" onClick={() => toggleSimpleMode(true)} className={`dash-seg-btn ${simpleMode ? 'active' : ''}`}>
+              <Zap size={13} /> Simple
+            </button>
+            <button type="button" onClick={() => toggleSimpleMode(false)} className={`dash-seg-btn ${!simpleMode ? 'active' : ''}`}>
+              <BarChart3 size={13} /> Detailed
             </button>
           </div>
+        </div>
+
+        <div className="dash-header-actions">
+          <Link to="/quotations" className="btn btn-secondary dash-desktop-only" style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, alignItems: 'center', gap: '5px' }}>
+            <FileText size={15} /> Quotes
+          </Link>
+          <Link to="/invoices" className="btn btn-secondary dash-desktop-only" style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, alignItems: 'center', gap: '5px' }}>
+            <CreditCard size={15} /> Invoices
+          </Link>
+          <Link to="/customers" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '1 1 auto', justifyContent: 'center' }}>
+            <Plus size={15} /> Add Customer
+          </Link>
+          <button
+            type="button"
+            id="dashboard-customize-layout-btn"
+            onClick={() => setShowCustomizeModal(true)}
+            className="btn btn-secondary"
+            style={{ padding: '8px 12px', fontSize: '0.82rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            title="Customize dashboard cards, metrics, and sales target"
+          >
+            <Sliders size={15} />
+          </button>
         </div>
       </div>
 
       {simpleMode ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '22px', animation: 'fadeIn 0.3s ease' }}>
-          {/* ROW 1: 4 HIGH-IMPACT EXECUTIVE KPI CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', animation: 'fadeIn 0.25s ease' }}>
+          {/* ROW 1: COMPACT 2x2 MOBILE / 4-COL DESKTOP KPI GRID */}
+          <div className="dash-kpi-grid">
             {/* Card 1: Invoiced This Month */}
-            <div 
-              className="glass-panel hover-lift"
-              style={{
-                padding: 'var(--card-pad, 20px)',
-                borderRadius: 'var(--radius, 16px)',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.3)' : '0 6px 20px -2px rgba(15, 23, 42, 0.06)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                  Invoiced (This Month)
-                </span>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'color-mix(in srgb, var(--accent) 15%, transparent)', color: 'var(--accent)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  <FileText size={18} />
+            <div className="dash-kpi-card">
+              <div className="dash-kpi-top">
+                <span className="dash-kpi-label">Invoiced</span>
+                <div className="dash-kpi-icon" style={{ background: 'color-mix(in srgb, var(--accent) 15%, transparent)', color: 'var(--accent)' }}>
+                  <FileText size={15} />
                 </div>
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', marginBottom: '8px' }}>
-                LKR {totalInvoicedThisMonth.toLocaleString()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                <span style={{ color: 'var(--accent)', fontWeight: 700 }}>
-                  {invoicesThisMonth.length} {invoicesThisMonth.length === 1 ? 'invoice' : 'invoices'}
-                </span>
-                <span>issued this month</span>
+              <div className="dash-kpi-value">LKR {totalInvoicedThisMonth.toLocaleString()}</div>
+              <div className="dash-kpi-sub">
+                <span style={{ color: 'var(--accent)', fontWeight: 700 }}>{invoicesThisMonth.length}</span>
+                <span>this month</span>
               </div>
             </div>
 
             {/* Card 2: Cash Collected */}
-            <div 
-              className="glass-panel hover-lift"
-              style={{
-                padding: 'var(--card-pad, 20px)',
-                borderRadius: 'var(--radius, 16px)',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.3)' : '0 6px 20px -2px rgba(15, 23, 42, 0.06)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                  Cash Collected
-                </span>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'rgba(16, 185, 129, 0.15)', color: '#34d399',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  <Wallet size={18} />
+            <div className="dash-kpi-card">
+              <div className="dash-kpi-top">
+                <span className="dash-kpi-label">Collected</span>
+                <div className="dash-kpi-icon" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399' }}>
+                  <Wallet size={15} />
                 </div>
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', marginBottom: '8px' }}>
-                LKR {totalCollectedThisMonth.toLocaleString()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+              <div className="dash-kpi-value">LKR {totalCollectedThisMonth.toLocaleString()}</div>
+              <div className="dash-kpi-sub">
                 <span style={{ color: '#10b981', fontWeight: 700, background: 'rgba(16, 185, 129, 0.15)', padding: '1px 6px', borderRadius: '4px' }}>
                   {collectionRate}%
                 </span>
-                <span>realization rate</span>
+                <span>rate</span>
               </div>
             </div>
 
             {/* Card 3: Active Pipeline */}
-            <div 
-              className="glass-panel hover-lift"
-              style={{
-                padding: 'var(--card-pad, 20px)',
-                borderRadius: 'var(--radius, 16px)',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.3)' : '0 6px 20px -2px rgba(15, 23, 42, 0.06)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                  Active Pipeline
-                </span>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  <Target size={18} />
+            <div className="dash-kpi-card">
+              <div className="dash-kpi-top">
+                <span className="dash-kpi-label">Pipeline</span>
+                <div className="dash-kpi-icon" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24' }}>
+                  <Target size={15} />
                 </div>
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', marginBottom: '8px' }}>
-                LKR {openQuotesValue.toLocaleString()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                <span style={{ color: '#f59e0b', fontWeight: 700 }}>
-                  {openQuotesCount} {openQuotesCount === 1 ? 'quote' : 'quotes'}
-                </span>
-                <span>open & awaiting decision</span>
+              <div className="dash-kpi-value">LKR {openQuotesValue.toLocaleString()}</div>
+              <div className="dash-kpi-sub">
+                <span style={{ color: '#f59e0b', fontWeight: 700 }}>{openQuotesCount}</span>
+                <span>open quotes</span>
               </div>
             </div>
 
             {/* Card 4: Client Accounts */}
-            <div 
-              className="glass-panel hover-lift"
-              style={{
-                padding: 'var(--card-pad, 20px)',
-                borderRadius: 'var(--radius, 16px)',
-                background: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: isDark ? '0 10px 25px -5px rgba(0,0,0,0.3)' : '0 6px 20px -2px rgba(15, 23, 42, 0.06)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
-                <span style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                  Client Accounts
-                </span>
-                <div style={{
-                  width: '36px', height: '36px', borderRadius: '10px',
-                  background: 'rgba(6, 182, 212, 0.15)', color: '#22d3ee',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                  <Users size={18} />
+            <div className="dash-kpi-card">
+              <div className="dash-kpi-top">
+                <span className="dash-kpi-label">Clients</span>
+                <div className="dash-kpi-icon" style={{ background: 'rgba(6, 182, 212, 0.15)', color: '#22d3ee' }}>
+                  <Users size={15} />
                 </div>
               </div>
-              <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em', marginBottom: '8px' }}>
-                {customers.length} <span style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-muted)' }}>Clients</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                <span style={{ color: '#06b6d4', fontWeight: 700 }}>
-                  {fleetStats?.totalDevices || 0}
-                </span>
-                <span>biometric devices deployed</span>
+              <div className="dash-kpi-value">{customers.length}</div>
+              <div className="dash-kpi-sub">
+                <span style={{ color: '#06b6d4', fontWeight: 700 }}>{fleetStats?.totalDevices || 0}</span>
+                <span>devices</span>
               </div>
             </div>
           </div>
@@ -3242,11 +3118,11 @@ const Dashboard = () => {
         </>
       )}
 
-      {showCustomizeModal && (
+      {showCustomizeModal && createPortal(
         <div 
           className="app-modal-backdrop" 
           onClick={() => setShowCustomizeModal(false)}
-          style={{ zIndex: 99999 }}
+          style={{ zIndex: 999999 }}
         >
           <div 
             className="app-modal-dialog" 
@@ -3254,10 +3130,10 @@ const Dashboard = () => {
             style={{
               maxWidth: '560px',
               width: '100%',
-              background: isDark ? '#0f172a' : '#ffffff',
-              border: isDark ? '1px solid rgba(255, 255, 255, 0.15)' : '1px solid rgba(15, 23, 42, 0.15)',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
               borderRadius: '16px',
-              boxShadow: '0 25px 60px -12px rgba(0, 0, 0, 0.5)',
+              boxShadow: '0 25px 60px -12px rgba(0, 0, 0, 0.45)',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
@@ -3266,50 +3142,68 @@ const Dashboard = () => {
           >
             {/* Modal Header */}
             <div style={{
-              padding: '18px 24px',
-              borderBottom: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(15, 23, 42, 0.08)',
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              background: isDark ? 'rgba(15, 23, 42, 0.6)' : 'rgba(248, 250, 252, 0.8)'
+              gap: '12px',
+              background: 'var(--surface-2)',
+              flexShrink: 0
             }}>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
                 <div style={{
-                  width: '38px', height: '38px', borderRadius: '10px',
-                  background: 'rgba(99, 102, 241, 0.15)',
+                  width: '36px', height: '36px', borderRadius: '10px',
+                  background: 'color-mix(in srgb, var(--accent) 16%, transparent)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: 'var(--accent-primary)'
+                  color: 'var(--accent)',
+                  flexShrink: 0
                 }}>
-                  <Sliders size={20} />
+                  <Sliders size={18} />
                 </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                     Dashboard Customization
                   </h3>
-                  <p style={{ margin: '2px 0 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     Personalize sales targets, visible KPI rows, and widget layout
                   </p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => setShowCustomizeModal(false)}
-                className="btn btn-secondary"
-                style={{ width: '32px', height: '32px', padding: 0, borderRadius: '8px' }}
+                aria-label="Close"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  minWidth: '36px',
+                  padding: 0,
+                  borderRadius: '10px',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text-primary)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
               >
-                <X size={16} />
+                <X size={18} strokeWidth={2.2} style={{ flexShrink: 0 }} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>
+            <div style={{ padding: '18px 20px', overflowY: 'auto', flex: '1 1 auto', minHeight: 0, background: 'var(--surface)' }}>
               
               {/* Monthly Target Config */}
               <div style={{
-                background: isDark ? 'rgba(99, 102, 241, 0.08)' : 'rgba(99, 102, 241, 0.05)',
-                border: isDark ? '1px solid rgba(99, 102, 241, 0.25)' : '1px solid rgba(99, 102, 241, 0.15)',
+                background: 'color-mix(in srgb, var(--accent) 8%, var(--surface-2))',
+                border: '1px solid color-mix(in srgb, var(--accent) 28%, var(--border))',
                 borderRadius: '12px',
-                padding: '16px',
-                marginBottom: '20px'
+                padding: '14px 16px',
+                marginBottom: '18px'
               }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '6px' }}>
                   🎯 Monthly Revenue Target Goal (LKR)
@@ -3323,8 +3217,8 @@ const Dashboard = () => {
                   style={{
                     fontSize: '1rem',
                     fontWeight: 800,
-                    color: 'var(--accent-primary)',
-                    background: isDark ? '#1e293b' : '#ffffff'
+                    color: 'var(--text-primary)',
+                    background: 'var(--surface)'
                   }}
                   value={dashboardConfig?.monthlyTarget || 1000000}
                   onChange={e => updateDashboardConfig({ monthlyTarget: Number(e.target.value) || 0 })}
@@ -3404,12 +3298,13 @@ const Dashboard = () => {
 
             {/* Modal Footer */}
             <div style={{
-              padding: '14px 24px',
-              borderTop: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(15, 23, 42, 0.08)',
+              padding: '14px 20px',
+              borderTop: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              background: isDark ? 'rgba(15, 23, 42, 0.6)' : 'rgba(248, 250, 252, 0.8)'
+              background: 'var(--surface-2)',
+              flexShrink: 0
             }}>
               <button 
                 type="button"
@@ -3429,7 +3324,8 @@ const Dashboard = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

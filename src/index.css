@@ -1,21 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root,
 [data-theme='dark'] {
   /* ===== UNIFIED SYSTEM CSS VARIABLE TOKENS ===== */
-  --bg: #0d1117;
-  --surface: #161a23;
-  --surface-2: #1f2430;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --border: rgba(255, 255, 255, 0.12);
-  --accent: #6366f1;
+  --bg: #09090b;
+  --surface: #111113;
+  --surface-2: #18181b;
+  --text: #fafafa;
+  --muted: #a1a1aa;
+  --border: rgba(255, 255, 255, 0.08);
+  --accent: #0284c7;
   --accent-fg: #ffffff;
   --success: #10b981;
   --warning: #f59e0b;
   --danger: #ef4444;
   --radius: 12px;
-  --card-pad: 20px;
+  --card-pad: 18px;
 
   /* ===== MODERN EXECUTIVE CHARCOAL & SLATE DARK MODE PALETTE ===== */
   /* Neutral dark surfaces with crisp separation, zero neon cyan glare, and high readability */
@@ -56,7 +56,7 @@
   --accent-emerald: #10b981;
   --accent-amber: #f59e0b;
   --accent-rose: #f43f5e;
-  --accent-glow: color-mix(in srgb, var(--accent) 25%, transparent);
+  --accent-glow: transparent;
   --accent-gradient: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 80%, black) 100%);
 
   /* 7. Semantic Status Colors */
@@ -73,8 +73,8 @@
   --btn-primary-bg: var(--accent);
   --btn-primary-color: var(--accent-fg);
   --btn-primary-border: var(--accent);
-  --btn-primary-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
-  --btn-primary-hover-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 45%, transparent);
+  --btn-primary-shadow: none;
+  --btn-primary-hover-shadow: none;
 
   --btn-secondary-bg: color-mix(in srgb, var(--text) 10%, var(--surface-2, var(--surface)));
   --btn-secondary-color: var(--text);
@@ -151,8 +151,8 @@
   color-scheme: dark;
 
   /* Fonts */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-heading: 'Manrope', 'Inter', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
 
   --font-family: var(--font-sans);
@@ -163,19 +163,19 @@
   color-scheme: light;
 
   /* ===== UNIFIED SYSTEM CSS VARIABLE TOKENS (LIGHT MODE) ===== */
-  --bg: #f1f5f9;
+  --bg: #f8fafc;
   --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --text: #0f172a;
-  --muted: #64748b;
-  --border: #e2e8f0;
-  --accent: #4f46e5;
+  --surface-2: #f1f5f9;
+  --text: #09090b;
+  --muted: #71717a;
+  --border: #e4e4e7;
+  --accent: #0284c7;
   --accent-fg: #ffffff;
   --success: #16a34a;
   --warning: #d97706;
   --danger: #e11d48;
   --radius: 12px;
-  --card-pad: 20px;
+  --card-pad: 18px;
 
   /* 1. Base Backgrounds - Soft slate canvas so pure white surfaces elevate crisply */
   --bg-color: var(--bg);
@@ -213,7 +213,7 @@
   --accent-emerald: #059669;
   --accent-amber: #d97706;
   --accent-rose: #e11d48;
-  --accent-glow: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-glow: transparent;
   --accent-gradient: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 80%, black) 100%);
 
   /* 7. Semantic Status Colors */
@@ -230,8 +230,8 @@
   --btn-primary-bg: var(--accent);
   --btn-primary-color: var(--accent-fg);
   --btn-primary-border: var(--accent);
-  --btn-primary-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 25%, transparent);
-  --btn-primary-hover-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 38%, transparent);
+  --btn-primary-shadow: none;
+  --btn-primary-hover-shadow: none;
 
   --btn-secondary-bg: var(--surface, #ffffff);
   --btn-secondary-color: var(--text, #1e293b);
@@ -5571,4 +5571,254 @@ body,
 
 .horizontal-pill-bar>* {
   flex-shrink: 0 !important;
+}
+
+/* ── Clean Modern Dashboard Redesign ─────────────────────────────────────── */
+.dash-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  position: relative;
+  z-index: 50;
+}
+
+.dash-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dash-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.dash-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+}
+
+.dash-seg-btn {
+  padding: 6px 11px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.dash-seg-btn.active {
+  background: var(--accent, #0284c7);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.dash-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-kpi-card {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface, var(--panel-bg));
+  border: 1px solid var(--border, var(--panel-border));
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.dash-kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent, #0284c7) 45%, transparent);
+}
+
+.dash-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.dash-kpi-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.dash-kpi-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-kpi-value {
+  font-size: clamp(1.02rem, 4.1vw, 1.48rem);
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-kpi-sub {
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-desktop-only {
+  display: inline-flex;
+}
+
+@media (max-width: 767px) {
+  .dash-desktop-only {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .dash-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 18px;
+  }
+  .dash-kpi-grid {
+    gap: 14px;
+  }
+  .dash-kpi-card {
+    padding: 18px 20px;
+    border-radius: 16px;
+    gap: 10px;
+  }
+  .dash-kpi-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .dash-kpi-label {
+    font-size: 0.72rem;
+  }
+  .dash-kpi-sub {
+    font-size: 0.76rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dash-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── Global Background Scroll Lock When Any Modal or Drawer Is Open ─────── */
+html:has(.app-modal-backdrop, .modal-overlay, .modal-backdrop, .customizer-drawer-overlay, [role="dialog"][aria-modal="true"]),
+body:has(.app-modal-backdrop, .modal-overlay, .modal-backdrop, .customizer-drawer-overlay, [role="dialog"][aria-modal="true"]) {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body:has(.app-modal-backdrop, .modal-overlay, .modal-backdrop, .customizer-drawer-overlay, [role="dialog"][aria-modal="true"]) .main-content,
+body:has(.app-modal-backdrop, .modal-overlay, .modal-backdrop, .customizer-drawer-overlay, [role="dialog"][aria-modal="true"]) .layout-content,
+body:has(.app-modal-backdrop, .modal-overlay, .modal-backdrop, .customizer-drawer-overlay, [role="dialog"][aria-modal="true"]) main {
+  overflow: hidden !important;
+  touch-action: none;
+}
+
+.app-modal-backdrop,
+.modal-overlay,
+.modal-backdrop,
+.customizer-drawer-overlay {
+  overscroll-behavior: contain !important;
+}
+
+.app-modal-dialog,
+.modal-content,
+.modal-card,
+.customizer-drawer-panel {
+  overscroll-behavior: contain !important;
+}
+
+/* ── Clean Fill-Only Mode (No Neon Outlines or Glows) ───────────────────── */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-success,
+.btn-warning,
+.btn-danger,
+.btn-info,
+.btn-purple,
+.btn-cyan,
+.nav-item.active,
+.sidebar a.active,
+.glass-panel,
+.card,
+.stat-card,
+.kpi-card {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus,
+.nav-item.active,
+.sidebar a.active {
+  border-color: transparent !important;
+  outline: none !important;
+}
+
+.nav-item.active,
+.sidebar a.active {
+  background: var(--accent, #0284c7) !important;
+  color: #ffffff !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.form-input:focus {
+  box-shadow: none !important;
+  outline: none !important;
+  border-color: var(--accent, #0284c7) !important;
+}
+
+.btn:hover,
+.btn-primary:hover,
+.btn-secondary:hover {
+  box-shadow: none !important;
+  filter: brightness(1.08);
 }

@@ -185,12 +185,25 @@ export default function ThemeCustomizerDrawer({ isOpen, onClose }) {
           </div>
           <button
             type="button"
-            className="btn btn-secondary"
             onClick={onClose}
-            style={{ width: '34px', height: '34px', minWidth: '34px', padding: 0, borderRadius: '8px', cursor: 'pointer' }}
+            style={{
+              width: '36px',
+              height: '36px',
+              minWidth: '36px',
+              padding: 0,
+              borderRadius: '10px',
+              border: '1px solid var(--border, rgba(255,255,255,0.14))',
+              background: 'var(--surface-2, rgba(255,255,255,0.06))',
+              color: 'var(--text-primary, #fafafa)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
             aria-label="Close drawer"
           >
-            <X size={18} />
+            <X size={18} strokeWidth={2.2} style={{ flexShrink: 0 }} />
           </button>
         </div>
 

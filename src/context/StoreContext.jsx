@@ -3430,20 +3430,8 @@ export default function StoreContextProvider({ children }) {
         }], 'user_id')
       ]);
 
-      // Reconcile remote invoice deletions so deleted invoices stay deleted permanently in Supabase
-      try {
-        const { data: remoteInvs } = await activeClient.from('invoices').select('id, invoice_number').eq('business_id', activeBusinessId);
-        if (Array.isArray(remoteInvs) && remoteInvs.length > 0) {
-          const localInvIds = new Set((invoices || []).map(i => toUuid(i.id)));
-          const localInvNums = new Set((invoices || []).map(i => i.invoiceNumber));
-          const toDelete = remoteInvs.filter(r => !localInvIds.has(r.id) && !localInvNums.has(r.invoice_number));
-          for (const d of toDelete) {
-            await activeClient.from('invoices').delete().eq('id', d.id);
-          }
-        }
-      } catch (e) {
-        console.warn('[Sync Reconciliation Warning - Invoices]', e);
-      }
+      // Note: Do NOT auto-delete remote invoices during sync (prevents accidental data loss if local cache is empty/stale).
+      // Deletions are performed explicitly in deleteInvoice(id) by exact UUID.
 
       // Also ensure all existing profiles have the latest config
       try {
@@ -3985,8 +3973,7 @@ export default function StoreContextProvider({ children }) {
       setCloudSyncStatus('syncing');
       await Promise.allSettled([
         supabase.from('invoices').delete().eq('id', toUuid(id)),
-        supabase.from('invoices').delete().eq('id', id),
-        inv?.invoiceNumber ? supabase.from('invoices').delete().eq('invoice_number', inv.invoiceNumber) : Promise.resolve()
+        supabase.from('invoices').delete().eq('id', id)
       ]);
       setCloudSyncStatus('synced');
       setLastSyncTime(new Date());

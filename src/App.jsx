@@ -1113,13 +1113,13 @@ const AppContent = () => {
           <nav style={{ display: 'flex', flexDirection: 'column', padding: '0 12px', gap: '2px' }}>
             <NavItem to="/" icon={<LayoutDashboard size={18} />} label="Dashboard" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             {checkPerm(['manage_clients']) && (
-              <NavItem to="/customers" icon={<Users size={18} />} label="Enterprise Clients" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/customers" icon={<Users size={18} />} label="Clients" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('leads') && checkPerm(['manage_clients', 'manage_leads']) && (
-              <NavItem to="/leads" icon={<Target size={18} />} label="Leads Pipeline" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/leads" icon={<Target size={18} />} label="Leads" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('tasks') && checkPerm(['manage_clients', 'manage_tasks']) && (
-              <NavItem to="/tasks" icon={<CalendarDays size={18} />} label="Tasks & Calendar" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/tasks" icon={<CalendarDays size={18} />} label="Tasks" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
           </nav>
 
@@ -1127,20 +1127,20 @@ const AppContent = () => {
           <SidebarSection label="SALES & BILLING" collapsed={isSidebarCollapsed} />
           <nav style={{ display: 'flex', flexDirection: 'column', padding: '0 12px', gap: '2px' }}>
             {isFeatureEnabled('quotations') && checkPerm(['manage_quotes']) && (
-              <NavItem to="/quotations" icon={<FileText size={18} />} label="Quotations Pipeline" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/quotations" icon={<FileText size={18} />} label="Quotes" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {checkPerm(['manage_invoices', 'view_invoices']) && (
-              <NavItem to="/invoices" icon={<Receipt size={18} />} label="Invoices & Billing" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/invoices" icon={<Receipt size={18} />} label="Invoices" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
-            <NavItem to="/cloud-push" icon={<Cloud size={18} />} label="Cloud Push & Active Users" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/cloud-push" icon={<Cloud size={18} />} label="Cloud Push" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             {isFeatureEnabled('inventory') && checkPerm(['manage_inventory', 'view_inventory']) && (
-              <NavItem to="/inventory" icon={<Package size={18} />} label="Products & Licenses" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/inventory" icon={<Package size={18} />} label="Products" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('procurement') && checkPerm(['manage_inventory', 'view_inventory']) && (
-              <NavItem to="/procurement" icon={<ShoppingBag size={18} />} label="Vendor Procurement" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/procurement" icon={<ShoppingBag size={18} />} label="Procurement" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('hrPayroll') && (
-              <NavItem to="/hr" icon={<Users size={18} />} label="HR & Payroll ERP" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/hr" icon={<Users size={18} />} label="HR & Payroll" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
           </nav>
 
@@ -1148,22 +1148,22 @@ const AppContent = () => {
           <SidebarSection label="FINANCE" collapsed={isSidebarCollapsed} />
           <nav style={{ display: 'flex', flexDirection: 'column', padding: '0 12px', gap: '2px' }}>
             {checkPerm(['manage_invoices', 'view_invoices', 'view_financials']) && (
-              <NavItem to="/payments" icon={<BadgeDollarSign size={18} />} label="Payments Received" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/payments" icon={<BadgeDollarSign size={18} />} label="Payments" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('debtors') && checkPerm(['view_financials', 'view_debtors']) && (
-              <NavItem to="/debtors" icon={<AlertCircle size={18} />} label="Outstanding Debtors" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/debtors" icon={<AlertCircle size={18} />} label="Debtors" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('expenses') && checkPerm(['view_financials', 'manage_expenses']) && (
-              <NavItem to="/expenses" icon={<Wallet size={18} />} label="Operating Expenses" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/expenses" icon={<Wallet size={18} />} label="Expenses" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('fixedAssets') && checkPerm(['view_financials', 'manage_assets']) && (
               <NavItem to="/assets" icon={<Building2 size={18} />} label="Fixed Assets" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {checkPerm(['view_reports', 'view_financials']) && (
-              <NavItem to="/reports" icon={<BarChart3 size={18} />} label="Financial Reports" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/reports" icon={<BarChart3 size={18} />} label="Reports" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {isFeatureEnabled('ledger') && checkPerm(['view_reports', 'view_financials']) && (
-              <NavItem to="/ledger" icon={<Scale size={18} />} label="Ledger Accounts" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/ledger" icon={<Scale size={18} />} label="Ledger" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
           </nav>
 
@@ -1171,18 +1171,18 @@ const AppContent = () => {
           <SidebarSection label="SYSTEM" collapsed={isSidebarCollapsed} />
           <nav style={{ display: 'flex', flexDirection: 'column', padding: '0 12px', gap: '2px' }}>
             {isFeatureEnabled('smsPortal') && (
-              <NavItem to="/sms" icon={<MessageSquare size={18} />} label="SMS Portal & Broadcast" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/sms" icon={<MessageSquare size={18} />} label="SMS Portal" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
-            <NavItem to="/automations" icon={<Bot size={18} />} label="24/7 Automation Agents" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
-            <NavItem to="/gym-billing" icon={<Dumbbell size={18} />} label="Gym System Billing" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
-            <NavItem to="/gym-access" icon={<KeyRound size={18} />} label="Gym Access & Passwords" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/automations" icon={<Bot size={18} />} label="Automations" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/gym-billing" icon={<Dumbbell size={18} />} label="Gym Billing" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/gym-access" icon={<KeyRound size={18} />} label="Gym Access" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             {checkPerm(['view_logs', 'manage_users']) && (
-              <NavItem to="/logs" icon={<ClipboardList size={18} />} label="Activity Logs" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/logs" icon={<ClipboardList size={18} />} label="Logs" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
             {checkPerm(['manage_users', 'manage_settings']) && (
-              <NavItem to="/settings" icon={<SettingsIcon size={18} />} label="System Settings" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+              <NavItem to="/settings" icon={<SettingsIcon size={18} />} label="Settings" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
             )}
-            <NavItem to="/features" icon={<Sparkles size={18} />} label="Features Directory" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
+            <NavItem to="/features" icon={<Sparkles size={18} />} label="Features" onClick={closeSidebar} collapsed={isSidebarCollapsed} />
           </nav>
 
           {/* Sidebar Footer with Logout */}
