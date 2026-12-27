@@ -3,7 +3,7 @@ import {
   UploadCloud, Download, Trash2, RefreshCw, ExternalLink,
   FileText, Image as ImageIcon, File, AlertCircle
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, CANONICAL_SUPABASE_URL, CANONICAL_SUPABASE_ANON_KEY } from '../lib/supabase';
 import { StoreContext } from '../context/StoreContext';
 
 const BUCKET = 'temp-uploads';
@@ -24,6 +24,7 @@ export default function TempFiles() {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null); // { fileName, current, total, percent, loaded, size }
   const [error, setError] = useState('');
   const [bucketMissing, setBucketMissing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -69,6 +70,50 @@ export default function TempFiles() {
     loadFiles();
   }, []);
 
+  const uploadSingleWithProgress = async (file, path, current, total) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token || CANONICAL_SUPABASE_ANON_KEY;
+    const url = `${CANONICAL_SUPABASE_URL}/storage/v1/object/${BUCKET}/${encodeURIComponent(path)}`;
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('apikey', CANONICAL_SUPABASE_ANON_KEY);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('x-upsert', 'false');
+      if (file.type) xhr.setRequestHeader('Content-Type', file.type);
+
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          const percent = Math.round((evt.loaded / evt.total) * 100);
+          setUploadProgress({
+            fileName: file.name,
+            current,
+            total,
+            percent,
+            loaded: evt.loaded,
+            size: evt.total
+          });
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          let msg = `Upload failed (${xhr.status})`;
+          try {
+            const parsed = JSON.parse(xhr.responseText);
+            if (parsed?.message || parsed?.error) msg = parsed.message || parsed.error;
+          } catch {}
+          reject(new Error(msg));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error during upload.'));
+      xhr.send(file);
+    });
+  };
+
   const uploadFiles = async (fileList) => {
     const selected = Array.from(fileList || []);
     if (selected.length === 0) return;
@@ -77,17 +122,25 @@ export default function TempFiles() {
     setError('');
     let uploaded = 0;
     try {
-      for (const file of selected) {
+      for (let i = 0; i < selected.length; i++) {
+        const file = selected[i];
         if (file.size > MAX_SIZE_BYTES) {
           showNotification(`${file.name} exceeds 25 MB limit.`, 'error');
           continue;
         }
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         const path = `${Date.now()}_${safeName}`;
-        const { error: upErr } = await supabase.storage
-          .from(BUCKET)
-          .upload(path, file, { upsert: false, contentType: file.type || undefined });
-        if (upErr) {
+        setUploadProgress({
+          fileName: file.name,
+          current: i + 1,
+          total: selected.length,
+          percent: 0,
+          loaded: 0,
+          size: file.size
+        });
+        try {
+          await uploadSingleWithProgress(file, path, i + 1, selected.length);
+        } catch (upErr) {
           if (/bucket not found|does not exist/i.test(upErr.message)) {
             setBucketMissing(true);
           }
@@ -104,6 +157,7 @@ export default function TempFiles() {
       showNotification(err.message || 'Upload failed.', 'error');
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (inputRef.current) inputRef.current.value = '';
     }
   };
@@ -206,6 +260,34 @@ export default function TempFiles() {
         <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
           Any file type (Photos, PDFs, Excel, Docs) • Max 25 MB per file
         </div>
+
+        {uploadProgress && (
+          <div style={{ width: '100%', maxWidth: '420px', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--text-primary)', fontWeight: 600 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '70%' }}>
+                {uploadProgress.total > 1 ? `(${uploadProgress.current}/${uploadProgress.total}) ` : ''}
+                {uploadProgress.fileName}
+              </span>
+              <span style={{ color: 'var(--accent)', fontVariantNumeric: 'tabular-nums' }}>
+                {uploadProgress.percent}%
+              </span>
+            </div>
+            <div style={{ width: '100%', height: '8px', borderRadius: '999px', background: 'var(--surface-2)', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${uploadProgress.percent}%`,
+                  height: '100%',
+                  borderRadius: '999px',
+                  background: 'var(--accent)',
+                  transition: 'width 0.12s linear'
+                }}
+              />
+            </div>
+            <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+              {formatBytes(uploadProgress.loaded)} / {formatBytes(uploadProgress.size)}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Bucket Missing Setup Guide */}
