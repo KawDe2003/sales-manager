@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { generatePaymentReceiptPDF } from '../utils/pdfGenerator';
 import { openWhatsApp } from '../utils/notificationService';
+import { computeInstallmentStatus, getInstallmentStatusColor } from '../utils/installments';
 import { supabase } from '../lib/supabase';
 import CustomSelect from '../components/CustomSelect';
 import DatePicker from '../components/DatePicker';
@@ -21,7 +22,7 @@ const Payments = () => {
   const { 
     customers = [], invoices = [], quotes = [], payments = [], 
     recordEnhancedPayment, smsConfig = {}, showNotification, sendDirectSMS, triggerSMS,
-    fetchCloudData, confirmAction
+    fetchCloudData, confirmAction, generateInstallmentSchedule, updateInvoiceInstallmentPlan
   } = useContext(StoreContext) || {};
   
   const [searchParams] = useSearchParams();
@@ -32,6 +33,90 @@ const Payments = () => {
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [payDate, setPayDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [showInstallmentModal, setShowInstallmentModal] = useState(false);
+  const [instCount, setInstCount] = useState(3);
+  const [instDown, setInstDown] = useState('0');
+  const [instFreq, setInstFreq] = useState('Monthly');
+  const [instStart, setInstStart] = useState(() => new Date().toISOString().split('T')[0]);
+  const [customSchedule, setCustomSchedule] = useState([]);
+
+  const regenerateSchedule = (countVal = instCount, downVal = instDown, startVal = instStart, freqVal = instFreq) => {
+    if (!selectedDoc || !generateInstallmentSchedule) return;
+    const remainingToPay = Math.max(0, Number(selectedDoc.remaining ?? selectedDoc.amount) || 0);
+    const down = Math.max(0, Math.min(remainingToPay, Number(downVal) || 0));
+    const cnt = Math.max(2, Math.min(24, Number(countVal) || 3));
+    const raw = generateInstallmentSchedule(remainingToPay, cnt, down, startVal, freqVal);
+    const rows = Array.isArray(raw) ? raw : (Array.isArray(raw?.schedule) ? raw.schedule : []);
+    setCustomSchedule(rows.map((r, i) => ({
+      ...r,
+      installmentNo: i + 1,
+      dueDate: r.dueDate || r.date || startVal,
+      amount: Number(r.amount) || 0
+    })));
+  };
+
+  useEffect(() => {
+    if (showInstallmentModal && selectedDoc) {
+      const existing = selectedDoc.rawInv?.installmentPlan;
+      if (existing?.enabled && Array.isArray(existing.schedule) && existing.schedule.length > 0) {
+        setInstCount(existing.count || existing.schedule.length);
+        setInstDown(String(existing.downPayment || 0));
+        setInstFreq(existing.frequency || 'Monthly');
+        setInstStart(existing.startDate || new Date().toISOString().split('T')[0]);
+        setCustomSchedule(existing.schedule.map((r, i) => ({
+          ...r,
+          installmentNo: i + 1,
+          dueDate: r.dueDate || r.date || '',
+          amount: Number(r.amount) || 0
+        })));
+      } else {
+        regenerateSchedule(instCount, instDown, instStart, instFreq);
+      }
+    }
+  }, [showInstallmentModal]);
+
+  const scheduleSum = useMemo(
+    () => customSchedule.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+    [customSchedule]
+  );
+
+  const activeInstStatus = useMemo(() => {
+    if (!selectedDoc?.rawInv) return { rows: [], paidCount: 0, totalCount: 0, nextDue: null };
+    return computeInstallmentStatus(selectedDoc.rawInv, payments);
+  }, [selectedDoc, payments]);
+
+  const handleSaveInstallmentPlan = (e) => {
+    e.preventDefault();
+    if (!selectedDoc || !updateInvoiceInstallmentPlan) return;
+    const remainingToPay = Math.max(0, Number(selectedDoc.remaining ?? selectedDoc.amount) || 0);
+    const down = Math.max(0, Math.min(remainingToPay, Number(instDown) || 0));
+    const cnt = customSchedule.length || Math.max(2, Math.min(24, Number(instCount) || 3));
+    const rawGen = generateInstallmentSchedule ? generateInstallmentSchedule(remainingToPay, cnt, down, instStart, instFreq) : [];
+    const genSchedule = Array.isArray(rawGen) ? rawGen : (Array.isArray(rawGen?.schedule) ? rawGen.schedule : []);
+    const schedule = customSchedule.length > 0
+      ? customSchedule.map((r, i) => ({
+          installmentNo: i + 1,
+          dueDate: r.dueDate || instStart,
+          date: r.dueDate || instStart,
+          amount: Number(r.amount) || 0,
+          status: r.status || 'Pending'
+        }))
+      : genSchedule;
+    const plan = {
+      enabled: true,
+      count: cnt,
+      downPayment: down,
+      remainingBase: remainingToPay,
+      frequency: instFreq,
+      startDate: instStart,
+      schedule
+    };
+    updateInvoiceInstallmentPlan(selectedDoc.id, plan);
+    setSelectedDoc(prev => prev ? { ...prev, rawInv: { ...(prev.rawInv || {}), installmentPlan: plan } } : prev);
+    showNotification(`Installment plan (${cnt} payments) saved for #${selectedDoc.number}!`, 'success');
+    setShowInstallmentModal(false);
+  };
+
   const [payTime, setPayTime] = useState(() => {
     const now = new Date();
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -725,7 +810,7 @@ const Payments = () => {
                     </div>
 
                     <div className="flex items-center justify-between gap-4 flex-wrap">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -734,6 +819,22 @@ const Payments = () => {
                         >
                           Fill Full Outstanding (LKR {selectedDoc.remaining.toLocaleString()})
                         </button>
+                        {String(selectedDoc.type || '').toLowerCase() === 'invoice' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ fontSize: '0.75rem', padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--accent)', borderColor: 'color-mix(in srgb, var(--accent) 40%, transparent)' }}
+                            onClick={() => {
+                              setInstDown('0');
+                              setShowInstallmentModal(true);
+                            }}
+                          >
+                            <CalendarDays size={13} />
+                            {activeInstStatus.totalCount > 0
+                              ? `Installments (${activeInstStatus.paidCount}/${activeInstStatus.totalCount} Paid)`
+                              : 'Setup Installment Plan'}
+                          </button>
+                        )}
                       </div>
 
                       <button 
@@ -1218,6 +1319,191 @@ const Payments = () => {
             >
               Done & Close
             </button>
+          </div>
+        </div>,
+        document.body
+      )}
+      {showInstallmentModal && selectedDoc && createPortal(
+        <div className="app-modal-backdrop" onClick={() => setShowInstallmentModal(false)} style={{ zIndex: 999999 }}>
+          <div
+            className="app-modal-dialog"
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '540px',
+              maxHeight: '90vh',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: '16px',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', background: 'var(--surface-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <CalendarDays size={17} color="var(--accent)" />
+                  Setup Installment Plan
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  Invoice #{selectedDoc.number} • To Be Paid: <strong style={{ color: 'var(--accent)' }}>LKR {(Number(selectedDoc.remaining ?? selectedDoc.amount) || 0).toLocaleString()}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallmentModal(false)}
+                aria-label="Close"
+                style={{
+                  width: '34px', height: '34px', minWidth: '34px', padding: 0, borderRadius: '8px',
+                  border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'
+                }}
+              >
+                <X size={17} strokeWidth={2.2} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveInstallmentPlan} style={{ padding: '18px 20px', overflowY: 'auto', flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
+                    INSTALLMENTS
+                  </label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={24}
+                    className="form-input"
+                    value={instCount}
+                    onChange={e => {
+                      setInstCount(e.target.value);
+                      regenerateSchedule(e.target.value, instDown, instStart, instFreq);
+                    }}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
+                    DOWN PAYMENT (LKR)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="form-input"
+                    value={instDown}
+                    onChange={e => {
+                      setInstDown(e.target.value);
+                      regenerateSchedule(instCount, e.target.value, instStart, instFreq);
+                    }}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
+                    FREQUENCY
+                  </label>
+                  <CustomSelect
+                    value={instFreq}
+                    onChange={val => {
+                      setInstFreq(val);
+                      regenerateSchedule(instCount, instDown, instStart, val);
+                    }}
+                    options={[
+                      { value: 'Monthly', label: 'Monthly' },
+                      { value: 'Bi-Weekly', label: 'Bi-Weekly' },
+                      { value: 'Weekly', label: 'Weekly' }
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
+                    FIRST DUE DATE
+                  </label>
+                  <DatePicker
+                    value={instStart}
+                    onChange={val => {
+                      setInstStart(val);
+                      regenerateSchedule(instCount, instDown, val, instFreq);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {customSchedule.length > 0 && (
+                <div style={{ border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden' }}>
+                  <div style={{ padding: '8px 12px', background: 'var(--surface-2)', fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Editable Schedule ({customSchedule.length} payments)</span>
+                    <span style={{ color: Math.abs(scheduleSum + (Number(instDown) || 0) - (Number(selectedDoc.remaining ?? selectedDoc.amount) || 0)) < 1 ? '#10b981' : '#f59e0b' }}>
+                      Sum: LKR {scheduleSum.toLocaleString()}
+                    </span>
+                  </div>
+                  <div style={{ maxHeight: '240px', overflowY: 'auto' }}>
+                    {customSchedule.map((s, i) => {
+                      const liveRow = activeInstStatus.rows[i];
+                      const rowStatus = liveRow?.status || 'Pending';
+                      const rowColor = getInstallmentStatusColor(rowStatus);
+                      const rowRemaining = liveRow ? liveRow.remainingAmount : (Number(s.amount) || 0);
+                      return (
+                        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px', borderTop: i > 0 ? '1px solid var(--border)' : 'none' }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: '34px 1fr 1fr', gap: '8px', alignItems: 'center' }}>
+                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>#{i + 1}</span>
+                            <input
+                              type="date"
+                              className="form-input"
+                              value={s.dueDate || ''}
+                              onChange={e => setCustomSchedule(prev => prev.map((r, idx) => idx === i ? { ...r, dueDate: e.target.value } : r))}
+                              style={{ padding: '6px 8px', fontSize: '0.8rem' }}
+                            />
+                            <input
+                              type="number"
+                              className="form-input"
+                              value={s.amount}
+                              onChange={e => setCustomSchedule(prev => prev.map((r, idx) => idx === i ? { ...r, amount: Number(e.target.value) || 0 } : r))}
+                              style={{ padding: '6px 8px', fontSize: '0.82rem', fontWeight: 700, textAlign: 'right' }}
+                            />
+                          </div>
+                          {activeInstStatus.totalCount > 0 && (
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingLeft: '42px', gap: '8px' }}>
+                              <span style={{
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                background: `color-mix(in srgb, ${rowColor} 16%, transparent)`,
+                                color: rowColor
+                              }}>
+                                {rowStatus}
+                                {rowStatus === 'Partially Paid' ? ` (LKR ${rowRemaining.toLocaleString()} left)` : ''}
+                              </span>
+                              {rowStatus !== 'Paid' && rowRemaining > 0 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  onClick={() => {
+                                    setAmount(String(rowRemaining));
+                                    setShowInstallmentModal(false);
+                                    showNotification(`Pre-filled LKR ${rowRemaining.toLocaleString()} for Installment #${i + 1}.`, 'info');
+                                  }}
+                                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 700 }}
+                                >
+                                  Pay Now (LKR {rowRemaining.toLocaleString()})
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowInstallmentModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Save Installment Plan</button>
+              </div>
+            </form>
           </div>
         </div>,
         document.body

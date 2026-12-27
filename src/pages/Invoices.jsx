@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { StoreContext, getNextSequentialInvoiceNumber } from '../context/StoreContext';
 import { Receipt, Plus, Download, Trash2, Smartphone, Edit2, X, PlusCircle, ShoppingBag, FileText, Calendar, Building2, User, Link as LinkIcon, Search, BadgeDollarSign, Eye, CalendarDays, CheckCircle, Clock, Tag, AlertCircle, MessageSquare, SendHorizontal, RefreshCw, Lock, MapPin, Cloud } from 'lucide-react';
 import { generateDocumentPDF } from '../utils/pdfGenerator';
+import { computeInstallmentStatus } from '../utils/installments';
 import { exportToCSV } from '../utils/export';
 import CustomSelect from '../components/CustomSelect';
 import DatePicker from '../components/DatePicker';
@@ -194,7 +195,8 @@ Thank you for your business!`;
                           (inv.invoiceNumber || '').toLowerCase().includes(term) ||
                           (inv.quoteRef || '').toLowerCase().includes(term) ||
                           (inv.quotationNumber || '').toLowerCase().includes(term);
-      const statusMatch = statusFilter === 'All' || inv.status === statusFilter;
+      const statusMatch = statusFilter === 'All'
+        || (statusFilter === 'Installments' ? Boolean(inv.installmentPlan?.enabled) : inv.status === statusFilter);
       let dateMatch = true;
       if (dateFilter === 'Last30') {
         const d = new Date(inv.date || inv.issueDate || Date.now());
@@ -215,11 +217,15 @@ Thank you for your business!`;
     );
   };
 
-  // Compute stats safely
+  // Compute stats accurately (includes partial payments)
   const getInvAmt = (i) => Number(i.amount != null && !isNaN(i.amount) ? i.amount : (i.totalAmount != null && !isNaN(i.totalAmount) ? i.totalAmount : (i.items?.[0]?.amount || 0))) || 0;
+  const getInvPaid = (i) => {
+    if (i.status === 'Paid') return getInvAmt(i);
+    return (payments || []).filter(p => String(p.documentId) === String(i.id)).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  };
   const totalInvoiced = invoices.reduce((s, i) => s + getInvAmt(i), 0);
-  const totalCollected = invoices.filter(i => i.status === 'Paid').reduce((s, i) => s + getInvAmt(i), 0);
-  const totalOutstanding = invoices.filter(i => i.status !== 'Paid').reduce((s, i) => s + getInvAmt(i), 0);
+  const totalCollected = invoices.reduce((s, i) => s + Math.min(getInvAmt(i), getInvPaid(i)), 0);
+  const totalOutstanding = invoices.reduce((s, i) => s + Math.max(0, getInvAmt(i) - getInvPaid(i)), 0);
   const installmentInvoices = invoices.filter(i => i.installmentPlan?.enabled).length;
   const overdueCount = invoices.filter(i => i.status === 'Overdue').length;
 
@@ -346,7 +352,8 @@ Thank you for your business!`;
               { value: 'Sent', label: 'Sent' },
               { value: 'Partially Paid', label: 'Partially Paid' },
               { value: 'Paid', label: 'Paid' },
-              { value: 'Overdue', label: 'Overdue' }
+              { value: 'Overdue', label: 'Overdue' },
+              { value: 'Installments', label: 'Installments' }
             ]}
             style={{ height: '42px', minWidth: '135px' }}
           />
@@ -613,7 +620,7 @@ Thank you for your business!`;
 };
 
 const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, onEdit, onRecordPayment, onViewInstallments, onSendWhatsApp, onSendSms, onDownload, onDelete }) => {
-  const { verifyAndGetShareLink, activeBusinessId, showNotification } = useContext(StoreContext) || {};
+  const { verifyAndGetShareLink, activeBusinessId, showNotification, confirmAction } = useContext(StoreContext) || {};
   const bizParam = (invoice.businessId || activeBusinessId) ? `?biz=${encodeURIComponent(invoice.businessId || activeBusinessId)}` : '';
   const shareToken = invoice.shareToken || invoice.shareKey || invoice.id;
   const shareLink = `${window.location.origin}/share/invoice/${shareToken}${bizParam}`;
@@ -658,8 +665,8 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
       gap: '20px',
       borderLeft: `4px solid ${borderLeftColor}`
     }}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="flex items-start justify-between gap-3" style={{ flexWrap: 'wrap' }}>
+        <div className="flex items-start gap-3" style={{ minWidth: 0, flex: '1 1 210px' }}>
           <div style={{
             width: '48px', height: '48px', borderRadius: '14px',
             background: isPaid ? 'rgba(34, 197, 94, 0.08)' : 'rgba(129, 140, 248, 0.08)',
@@ -676,18 +683,19 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
               <span style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>#{invoice.invoiceNumber}</span>
               {(invoice.quoteRef || invoice.quotationNumber || invoice.acceptedFromQuote) && (
                 <span className="badge" style={{ 
-                  background: 'rgba(99, 102, 241, 0.15)', 
-                  color: '#818cf8', 
-                  border: '1px solid rgba(99, 102, 241, 0.35)', 
+                  background: 'color-mix(in srgb, var(--accent) 14%, transparent)', 
+                  color: 'var(--accent)', 
+                  border: '1px solid color-mix(in srgb, var(--accent) 28%, transparent)', 
                   padding: '2px 8px', 
                   borderRadius: '6px', 
-                  fontSize: '0.72rem', 
-                  fontWeight: 800,
+                  fontSize: '0.7rem', 
+                  fontWeight: 700,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px'
+                  gap: '4px',
+                  whiteSpace: 'nowrap'
                 }}>
-                  <FileText size={11} /> Converted from Quote: #{invoice.quoteRef || invoice.quotationNumber || 'QT'}
+                  <FileText size={11} /> From #{invoice.quoteRef || invoice.quotationNumber || 'QT'}
                 </span>
               )}
               <span style={{ opacity: 0.3 }}>•</span>
@@ -701,7 +709,10 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
                     onClick={onViewInstallments}
                     style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-primary)', border: '1px solid rgba(99, 102, 241, 0.3)', padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   >
-                    <CalendarDays size={13} /> {plan.count} Installments Plan
+                    <CalendarDays size={13} /> {(() => {
+                      const st = computeInstallmentStatus(invoice, payments);
+                      return st.totalCount > 0 ? `${st.paidCount}/${st.totalCount} Paid` : `${plan.count} Installments`;
+                    })()}
                   </button>
                 </>
               )}
@@ -755,7 +766,8 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
               { value: 'Sent', label: 'Sent' },
               { value: 'Partially Paid', label: 'Partially Paid' },
               { value: 'Paid', label: 'Paid' },
-              { value: 'Overdue', label: 'Overdue' }
+              { value: 'Overdue', label: 'Overdue' },
+              { value: 'Installments', label: 'Installments' }
             ]}
             size="sm"
             style={{ minWidth: '135px' }}
@@ -802,7 +814,19 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
           <button 
             className="btn btn-secondary" 
             style={{ width: '40px', height: '40px', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }} 
-            onClick={onSendSms} 
+            onClick={() => {
+              const label = customer.gymName || customer.name || invoice.prospectName || 'this client';
+              const msg = `Send Invoice #${invoice.invoiceNumber} via SMS to ${label}?`;
+              if (confirmAction) {
+                confirmAction({
+                  title: 'Send Invoice SMS',
+                  message: msg,
+                  onConfirm: () => onSendSms && onSendSms()
+                });
+              } else if (window.confirm(msg)) {
+                onSendSms && onSendSms();
+              }
+            }} 
             title="Send Invoice Link via SMS"
           >
             <Smartphone size={16} style={{ color: 'var(--accent-primary)' }} />
@@ -863,7 +887,7 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
           {onDelete && (
             <button 
               className="btn btn-secondary" 
-              style={{ width: '40px', height: '40px', padding: 0, color: 'var(--danger)' }} 
+              style={{ width: '40px', minWidth: '40px', height: '40px', padding: 0, flex: '0 0 40px', color: 'var(--danger)' }} 
               onClick={onDelete} 
               title="Delete Invoice"
             >
@@ -873,7 +897,7 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
           {!isPaid && (
             <button
               className="btn btn-primary"
-              style={{ height: '40px', padding: '0 12px', background: 'var(--accent-primary)', border: 'none', flex: '1 0 auto' }}
+              style={{ height: '40px', padding: '0 14px', background: 'var(--accent)', border: 'none', flex: '1 1 160px', justifyContent: 'center' }}
               onClick={onRecordPayment}
             >
               <BadgeDollarSign size={16} /> <span style={{ fontSize: '0.8rem' }}>Record Payment</span>

@@ -6127,6 +6127,14 @@ export default function StoreContextProvider({ children }) {
         return { success: false, error: errorMsg };
       }
 
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        const preview = String(rawMessage || '').trim();
+        const shortMsg = preview.length > 140 ? `${preview.slice(0, 140)}…` : preview;
+        if (!window.confirm(`Send SMS to ${cleanPhone}?\n\n"${shortMsg}"`)) {
+          return { success: false, cancelled: true, error: 'Cancelled by user' };
+        }
+      }
+
       const senderId = smsConfig?.senderID || "SEYNEX";
       const payload = {
         senderID: senderId,
@@ -6187,6 +6195,14 @@ export default function StoreContextProvider({ children }) {
       if (cleanPhones.length === 0) {
         showNotification('No valid 10-digit mobile numbers (starting with 07) found for broadcast.', 'error');
         return { success: false, error: 'No valid numbers' };
+      }
+
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        const preview = String(rawMessage || '').trim();
+        const shortMsg = preview.length > 140 ? `${preview.slice(0, 140)}…` : preview;
+        if (!window.confirm(`Send Bulk SMS to ${cleanPhones.length} recipient(s)?\n\n"${shortMsg}"`)) {
+          return { success: false, cancelled: true, error: 'Cancelled by user' };
+        }
       }
 
       const payload = {

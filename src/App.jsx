@@ -12,6 +12,10 @@ import {
 import StoreContextProvider, { StoreContext } from './context/StoreContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ThemeCustomizerDrawer from './components/ThemeCustomizerDrawer';
+import {
+  SearchGlassIcon, PaletteTuneIcon, SyncCheckIcon,
+  ThemeSunIcon, ThemeMoonIcon, NotifyBellIcon, SettingsGearIcon
+} from './components/AppIcons';
 import { applyThemeTokens, loadThemeCustomizerConfig } from './utils/themeManager';
 
 // Route-level code-splitting: heavy pages are lazy-loaded on demand
@@ -646,32 +650,37 @@ const AppContent = () => {
             title="Search (Ctrl+K)"
             aria-label="Search"
           >
-            <Search size={21} strokeWidth={2.3} style={{ color: 'var(--text-primary)', flexShrink: 0 }} />
+            <SearchGlassIcon size={19} style={{ color: 'var(--text-primary)' }} />
           </button>
 
           {/* Customize Colors & Layout Drawer CTA */}
           <button
             type="button"
             id="header-customize-theme-btn"
-            className="btn btn-secondary header-action-icon-btn"
+            className="btn btn-secondary"
             style={{
               height: '40px',
+              width: 'auto',
+              minWidth: '40px',
               padding: '0 12px',
               fontSize: '0.8rem',
               fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '6px',
               borderRadius: '10px',
               cursor: 'pointer',
               position: 'relative',
-              zIndex: 2
+              zIndex: 2,
+              whiteSpace: 'nowrap',
+              flexShrink: 0
             }}
             onClick={() => setShowCustomizerDrawer(true)}
             title="Customize Colors & Layout"
             aria-label="Customize Colors & Layout"
           >
-            <Sliders size={18} strokeWidth={2.2} style={{ color: 'var(--accent, #6366f1)', flexShrink: 0 }} />
+            <PaletteTuneIcon size={18} style={{ color: 'var(--accent)' }} />
             <span className="hidden-mobile" style={{ fontSize: '0.78rem' }}>Customize</span>
           </button>
 
@@ -849,9 +858,9 @@ const AppContent = () => {
 
                   <div style={{ maxHeight: 'min(380px, calc(100dvh - 200px))', overflowY: 'auto' }}>
                     {(!systemNotifications || systemNotifications.length === 0) ? (
-                      <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                        <CheckCircle size={32} style={{ margin: '0 auto 8px auto', opacity: 0.3, color: 'var(--success)' }} />
-                        All caught up — no new alerts
+                      <div style={{ padding: '36px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.86rem', fontWeight: 500 }}>
+                        <CheckCircle size={34} style={{ opacity: 0.45, color: 'var(--success)', display: 'block' }} />
+                        <span>All caught up — no new alerts</span>
                       </div>
                     ) : (
                       systemNotifications.slice(0, 20).map(n => (
