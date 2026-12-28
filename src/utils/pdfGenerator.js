@@ -886,6 +886,25 @@ export const generateDocumentPDF = (type, documentData, items) => {
       doc.setFont('helvetica', 'normal');
     }
 
+    // Optional uploaded authorized signature image (aligned bottom-right opposite bank details)
+    const sigLineY = pageHeight - 31;
+    if (savedConfig?.authorizedSignature) {
+      try {
+        const sigStr = String(savedConfig.authorizedSignature);
+        const sigFmt = sigStr.includes('image/jpeg') || sigStr.includes('image/jpg') ? 'JPEG' : sigStr.includes('image/webp') ? 'WEBP' : 'PNG';
+        doc.addImage(sigStr, sigFmt, pageWidth - 62, sigLineY - 17, 48, 16, undefined, 'FAST');
+      } catch (sigErr) {
+        console.warn('[Invoice/Quote PDF Signature Warning]', sigErr?.message);
+      }
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.35);
+      doc.line(pageWidth - 68, sigLineY, pageWidth - 14, sigLineY);
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text('Authorized Signature', pageWidth - 41, sigLineY + 4, { align: 'center' });
+    }
+
     // Default Notes & Footer (Properly Spaced Above Divider Line)
     const quoteValidity = savedConfig.quoteValidityDays 
       ? `This quotation is valid for ${savedConfig.quoteValidityDays} days from issue date.`

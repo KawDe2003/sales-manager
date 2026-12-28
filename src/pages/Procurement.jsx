@@ -21,6 +21,7 @@ const Procurement = () => {
 
   const defaultCompanyName = activeBusiness?.name || 'Seynex Enterprises';
   const defaultCategory = 'Enterprise & IT Supplies';
+  const DEFAULT_VAT_RATE = Number(smsConfig?.defaultVatRate ?? smsConfig?.vatRate ?? 18) || 18;
 
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'suppliers' | 'reorder'
   const [searchTerm, setSearchTerm] = useState('');
@@ -251,23 +252,44 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
   const calculatePOVatAmount = () => {
     if (!poForm.applyVat) return 0;
     const subtotal = calculatePOSubtotal();
-    const rate = Number(poForm.vatRate) || 0;
-    return Math.round(subtotal * (rate / 100));
+    return Math.round(subtotal * (DEFAULT_VAT_RATE / 100));
   };
 
   const calculatePOTotal = () => {
     return calculatePOSubtotal() + calculatePOVatAmount();
   };
 
-  // Automatically update VAT state when supplier changes
+  // Automatically update VAT state when supplier changes (uses fixed default 18% VAT)
   const handleSupplierChange = (supId) => {
     const matched = suppliers.find(s => s.id === supId);
     setPoForm(prev => ({
       ...prev,
       supplierId: supId,
       applyVat: matched ? Boolean(matched.isVatRegistered) : false,
-      vatRate: matched?.vatRate != null ? Number(matched.vatRate) : 18
+      vatRate: DEFAULT_VAT_RATE
     }));
+  };
+
+  const handleSelectInventoryItem = (index, invId) => {
+    const updated = [...poForm.items];
+    if (!invId) {
+      updated[index] = { ...updated[index], inventoryId: '' };
+      setPoForm({ ...poForm, items: updated });
+      return;
+    }
+    const found = inventory.find(it => String(it.id) === String(invId));
+    if (found) {
+      const defaultCost = Number(found.costPrice) > 0
+        ? Number(found.costPrice)
+        : (Number(found.price) > 0 ? Number(found.price) : 0);
+      updated[index] = {
+        ...updated[index],
+        inventoryId: found.id,
+        name: found.name,
+        unitCost: defaultCost
+      };
+      setPoForm({ ...poForm, items: updated });
+    }
   };
 
   const savePOWithStatus = (overrideStatus) => {
@@ -381,27 +403,28 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       {/* ===== HERO HEADER ===== */}
       <div className="page-hero">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="flex items-center gap-3 mb-1">
               <div style={{
-                width: '36px', height: '36px', borderRadius: '10px',
+                width: '36px', height: '36px', borderRadius: '10px', flexShrink: 0,
                 background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)'
               }}>
                 <ShoppingBag size={20} />
               </div>
-              <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em' }}>
+              <h1 style={{ margin: 0, fontSize: 'clamp(1.25rem, 3.8vw, 1.75rem)', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em', lineHeight: 1.2 }}>
                 Procurement & Purchase Orders
               </h1>
             </div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
               Supplier management, PO replenishment tracking, and Accounts Payable automation.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap" style={{ width: '100%', maxWidth: 'fit-content' }}>
             <button 
               className="btn btn-secondary"
+              style={{ flex: '1 1 auto', justifyContent: 'center' }}
               onClick={() => {
                 setSupplierForm({ 
                   name: '', 
@@ -422,6 +445,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
             </button>
             <button 
               className="btn btn-primary"
+              style={{ flex: '1 1 auto', justifyContent: 'center' }}
               onClick={() => {
                 const firstSup = suppliers[0];
                 setPoForm({
@@ -442,101 +466,105 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       </div>
 
       {/* ===== KPI OVERVIEW CARDS ===== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="glass-panel hover-lift" style={{ padding: '20px', borderBottom: '3px solid var(--accent-secondary)' }}>
-          <div className="flex items-center justify-between mb-2">
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>TOTAL PROCUREMENT</span>
-            <ShoppingBag size={18} style={{ color: 'var(--accent-secondary)' }} />
+      <div className="dash-kpi-grid mb-6">
+        <div className="glass-panel hover-lift" style={{ padding: '16px', borderBottom: '3px solid var(--accent-secondary)', minWidth: 0 }}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>TOTAL PROCUREMENT</span>
+            <ShoppingBag size={16} style={{ color: 'var(--accent-secondary)', flexShrink: 0 }} />
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div style={{ fontSize: 'clamp(1.05rem, 3vw, 1.45rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>
             LKR {totalPOValue.toLocaleString()}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            {purchaseOrders.length} Total Purchase Orders
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            {purchaseOrders.length} Total POs
           </div>
         </div>
 
-        <div className="glass-panel hover-lift" style={{ padding: '20px', borderBottom: '3px solid var(--warning)' }}>
-          <div className="flex items-center justify-between mb-2">
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>PENDING DELIVERIES</span>
-            <Truck size={18} style={{ color: 'var(--warning)' }} />
+        <div className="glass-panel hover-lift" style={{ padding: '16px', borderBottom: '3px solid var(--warning)', minWidth: 0 }}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>PENDING</span>
+            <Truck size={16} style={{ color: 'var(--warning)', flexShrink: 0 }} />
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--warning)' }}>
+          <div style={{ fontSize: 'clamp(1.05rem, 3vw, 1.45rem)', fontWeight: 800, color: 'var(--warning)', lineHeight: 1.2 }}>
             {pendingDeliveries} Orders
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Awaiting supplier dispatch
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            Awaiting dispatch
           </div>
         </div>
 
-        <div className="glass-panel hover-lift" style={{ padding: '20px', borderBottom: '3px solid var(--success)' }}>
-          <div className="flex items-center justify-between mb-2">
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>ACTIVE SUPPLIERS</span>
-            <Building2 size={18} style={{ color: 'var(--success)' }} />
+        <div className="glass-panel hover-lift" style={{ padding: '16px', borderBottom: '3px solid var(--success)', minWidth: 0 }}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>SUPPLIERS</span>
+            <Building2 size={16} style={{ color: 'var(--success)', flexShrink: 0 }} />
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div style={{ fontSize: 'clamp(1.05rem, 3vw, 1.45rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.2 }}>
             {activeSuppliersCount} Vendors
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Registered supply partners
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            Active partners
           </div>
         </div>
 
-        <div className="glass-panel hover-lift" style={{ padding: '20px', borderBottom: '3px solid var(--danger)' }}>
-          <div className="flex items-center justify-between mb-2">
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>LOW STOCK ALERT</span>
-            <AlertTriangle size={18} style={{ color: 'var(--danger)' }} />
+        <div className="glass-panel hover-lift" style={{ padding: '16px', borderBottom: '3px solid var(--danger)', minWidth: 0 }}>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>LOW STOCK</span>
+            <AlertTriangle size={16} style={{ color: 'var(--danger)', flexShrink: 0 }} />
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: lowStockItems.length > 0 ? 'var(--danger)' : 'var(--text-primary)' }}>
-            {lowStockItems.length} Products
+          <div style={{ fontSize: 'clamp(1.05rem, 3vw, 1.45rem)', fontWeight: 800, color: lowStockItems.length > 0 ? 'var(--danger)' : 'var(--text-primary)', lineHeight: 1.2 }}>
+            {lowStockItems.length} Items
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Requires stock replenishment
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+            Need restock
           </div>
         </div>
       </div>
 
       {/* ===== TABS & SEARCH BAR ===== */}
-      <div className="glass-panel mb-6" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="glass-panel mb-5" style={{ padding: '12px' }}>
+        <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-2.5">
           
           {/* Navigation Tabs */}
-          <div style={{ display: 'flex', gap: '6px', background: 'var(--subtle-bg)', padding: '4px', borderRadius: '12px', border: '1px solid var(--subtle-border)' }}>
+          <div style={{
+            display: 'flex', gap: '4px', background: 'var(--subtle-bg)', padding: '3px',
+            borderRadius: '10px', border: '1px solid var(--subtle-border)',
+            overflowX: 'auto', WebkitOverflowScrolling: 'touch', maxWidth: '100%'
+          }}>
             <button 
               onClick={() => setActiveTab('orders')}
               style={{
-                padding: '8px 16px', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                padding: '7px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                whiteSpace: 'nowrap', flex: '1 0 auto',
                 background: activeTab === 'orders' ? 'var(--bg-secondary)' : 'transparent',
-                color: activeTab === 'orders' ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: activeTab === 'orders' ? '0 2px 8px rgba(0,0,0,0.2)' : 'none'
+                color: activeTab === 'orders' ? 'var(--text-primary)' : 'var(--text-muted)'
               }}
             >
-              Purchase Orders ({purchaseOrders.length})
+              POs ({purchaseOrders.length})
             </button>
             <button 
               onClick={() => setActiveTab('suppliers')}
               style={{
-                padding: '8px 16px', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                padding: '7px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                whiteSpace: 'nowrap', flex: '1 0 auto',
                 background: activeTab === 'suppliers' ? 'var(--bg-secondary)' : 'transparent',
-                color: activeTab === 'suppliers' ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: activeTab === 'suppliers' ? '0 2px 8px rgba(0,0,0,0.2)' : 'none'
+                color: activeTab === 'suppliers' ? 'var(--text-primary)' : 'var(--text-muted)'
               }}
             >
-              Suppliers Directory ({suppliers.length})
+              Suppliers ({suppliers.length})
             </button>
             <button 
               onClick={() => setActiveTab('reorder')}
               style={{
-                padding: '8px 16px', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                padding: '7px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                whiteSpace: 'nowrap', flex: '1 0 auto',
                 background: activeTab === 'reorder' ? 'var(--bg-secondary)' : 'transparent',
                 color: activeTab === 'reorder' ? 'var(--text-primary)' : 'var(--text-muted)',
-                boxShadow: activeTab === 'reorder' ? '0 2px 8px rgba(0,0,0,0.2)' : 'none',
-                display: 'flex', alignItems: 'center', gap: '6px'
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px'
               }}
             >
-              Reorder Assistant
+              Reorder
               {lowStockItems.length > 0 && (
-                <span style={{ background: 'var(--danger)', color: 'white', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '10px' }}>
+                <span style={{ background: 'var(--danger)', color: 'white', fontSize: '0.66rem', fontWeight: 800, padding: '1px 6px', borderRadius: '10px' }}>
                   {lowStockItems.length}
                 </span>
               )}
@@ -544,15 +572,15 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
           </div>
 
           {/* Search & Filters */}
-          <div className="flex items-center gap-3 width-full md:width-auto">
-            <div style={{ position: 'relative', flex: 1, minWidth: '220px' }}>
-              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', maxWidth: '100%' }}>
+            <div style={{ position: 'relative', flex: '1 1 auto', minWidth: 0 }}>
+              <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
               <input 
                 type="text" 
-                placeholder="Search POs, Suppliers..."
+                placeholder="Search POs or suppliers..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ paddingLeft: '36px', height: '38px', fontSize: '0.85rem' }}
+                style={{ width: '100%', paddingLeft: '34px', paddingRight: '10px', height: '38px', fontSize: '0.84rem' }}
               />
             </div>
 
@@ -567,7 +595,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
                   { value: 'Draft', label: 'Draft' },
                   { value: 'Cancelled', label: 'Cancelled' }
                 ]}
-                style={{ height: '38px', width: '150px' }}
+                style={{ height: '38px', width: '132px', flexShrink: 0 }}
               />
             )}
           </div>
@@ -576,157 +604,271 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
 
       {/* ===== TAB 1: PURCHASE ORDERS ===== */}
       {activeTab === 'orders' && (
-        <div className="glass-panel" style={{ padding: 0, overflow: 'hidden' }}>
-          <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>PO NUMBER</th>
-                  <th>SUPPLIER</th>
-                  <th>DATE</th>
-                  <th>EXPECTED DELIVERY</th>
-                  <th>ITEMS</th>
-                  <th>TOTAL AMOUNT</th>
-                  <th>STATUS</th>
-                  <th style={{ textAlign: 'right' }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredPOs.length === 0 ? (
+        <>
+          {/* Desktop Table View */}
+          <div className="glass-panel po-desktop-table" style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="table-container">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <td colSpan="8" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
-                      No purchase orders found matching your search.
-                    </td>
+                    <th>PO NUMBER</th>
+                    <th>SUPPLIER</th>
+                    <th>DATE</th>
+                    <th>EXPECTED DELIVERY</th>
+                    <th>ITEMS</th>
+                    <th>TOTAL AMOUNT</th>
+                    <th>STATUS</th>
+                    <th style={{ textAlign: 'right' }}>ACTIONS</th>
                   </tr>
-                ) : (
-                  filteredPOs.map(po => {
-                    const isReceived = po.status === 'Received';
-                    const isOrdered = po.status === 'Ordered';
+                </thead>
+                <tbody>
+                  {filteredPOs.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
+                        No purchase orders found matching your search.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPOs.map(po => {
+                      const isReceived = po.status === 'Received';
+                      const isOrdered = po.status === 'Ordered';
 
-                    return (
-                      <tr key={po.id}>
-                        <td>
-                          <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
-                            {po.poNumber}
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{po.supplierName}</div>
-                        </td>
-                        <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                          {po.date ? new Date(po.date).toLocaleDateString() : '-'}
-                        </td>
-                        <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                          {po.expectedDelivery ? new Date(po.expectedDelivery).toLocaleDateString() : '-'}
-                        </td>
-                        <td>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
-                            {po.items ? po.items.map(i => `${i.name} (x${i.quantity})`).join(', ') : '-'}
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
-                            LKR {(Number(po.totalAmount) || 0).toLocaleString()}
-                          </div>
-                          <div style={{ marginTop: '2px' }}>
-                            {po.applyVat ? (
-                              <span style={{ 
-                                fontSize: '0.68rem', padding: '2px 6px', borderRadius: '4px', 
-                                background: 'rgba(16, 185, 129, 0.12)', color: 'var(--success)', 
-                                fontWeight: 700, border: '1px solid rgba(16, 185, 129, 0.25)',
-                                display: 'inline-flex', alignItems: 'center', gap: '3px'
-                              }}>
-                                <Check size={10} /> VAT {po.vatRate || 18}% (+LKR {(Number(po.vatAmount) || 0).toLocaleString()})
-                              </span>
-                            ) : (
-                              <span style={{ 
-                                fontSize: '0.68rem', padding: '2px 6px', borderRadius: '4px', 
-                                background: 'var(--subtle-bg)', color: 'var(--text-muted)' 
-                              }}>
-                                Non-VAT
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`status-badge ${
-                            isReceived ? 'status-paid' :
-                            isOrdered ? 'status-sent' :
-                            po.status === 'Cancelled' ? 'status-declined' : 'status-draft'
-                          }`}>
-                            {po.status}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            <button 
-                              className="btn btn-sm"
-                              style={{ 
-                                background: '#25D366', color: '#ffffff', border: 'none', 
-                                padding: '5px 8px', display: 'inline-flex', alignItems: 'center', 
-                                gap: '4px', fontWeight: 700, fontSize: '0.78rem' 
-                              }}
-                              onClick={() => sendPOViaWhatsApp(po)}
-                              title="Send Purchase Order & Link via WhatsApp to Supplier"
-                            >
-                              <MessageSquare size={13} /> WhatsApp
-                            </button>
-                            <button 
-                              className="btn btn-secondary btn-sm"
-                              style={{ padding: '5px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '0.78rem' }}
-                              onClick={() => handleOpenSmsModal(po)}
-                              title="Send SMS to Supplier Phone"
-                            >
-                              <Smartphone size={13} style={{ color: 'var(--accent-primary)' }} /> SMS
-                            </button>
-                            <button 
-                              className="btn btn-secondary btn-sm"
-                              style={{ padding: '6px' }}
-                              onClick={() => copyPOLink(po)}
-                              title="Copy PO Web Share Link"
-                            >
-                              <Copy size={13} />
-                            </button>
-                            <button 
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => setViewingPO(po)}
-                              title="View Purchase Order Details"
-                            >
-                              <FileText size={14} /> View
-                            </button>
-                            {!isReceived && po.status !== 'Cancelled' && (
+                      return (
+                        <tr key={po.id}>
+                          <td>
+                            <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                              {po.poNumber}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{po.supplierName}</div>
+                          </td>
+                          <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                            {po.date ? new Date(po.date).toLocaleDateString() : '-'}
+                          </td>
+                          <td style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                            {po.expectedDelivery ? new Date(po.expectedDelivery).toLocaleDateString() : '-'}
+                          </td>
+                          <td>
+                            <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)' }}>
+                              {po.items ? po.items.map(i => `${i.name} (x${i.quantity})`).join(', ') : '-'}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
+                              LKR {(Number(po.totalAmount) || 0).toLocaleString()}
+                            </div>
+                            <div style={{ marginTop: '2px' }}>
+                              {po.applyVat ? (
+                                <span style={{ 
+                                  fontSize: '0.68rem', padding: '2px 6px', borderRadius: '4px', 
+                                  background: 'rgba(16, 185, 129, 0.12)', color: 'var(--success)', 
+                                  fontWeight: 700, border: '1px solid rgba(16, 185, 129, 0.25)',
+                                  display: 'inline-flex', alignItems: 'center', gap: '3px'
+                                }}>
+                                  <Check size={10} /> VAT {po.vatRate || 18}% (+LKR {(Number(po.vatAmount) || 0).toLocaleString()})
+                                </span>
+                              ) : (
+                                <span style={{ 
+                                  fontSize: '0.68rem', padding: '2px 6px', borderRadius: '4px', 
+                                  background: 'var(--subtle-bg)', color: 'var(--text-muted)' 
+                                }}>
+                                  Non-VAT
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`status-badge ${
+                              isReceived ? 'status-paid' :
+                              isOrdered ? 'status-sent' :
+                              po.status === 'Cancelled' ? 'status-declined' : 'status-draft'
+                            }`}>
+                              {po.status}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <button 
+                                className="btn btn-sm"
+                                style={{ 
+                                  background: '#25D366', color: '#ffffff', border: 'none', 
+                                  padding: '5px 8px', display: 'inline-flex', alignItems: 'center', 
+                                  gap: '4px', fontWeight: 700, fontSize: '0.78rem' 
+                                }}
+                                onClick={() => sendPOViaWhatsApp(po)}
+                                title="Send Purchase Order & Link via WhatsApp to Supplier"
+                              >
+                                <MessageSquare size={13} /> WhatsApp
+                              </button>
                               <button 
                                 className="btn btn-secondary btn-sm"
-                                style={{ color: 'var(--success)', border: '1px solid rgba(34, 197, 94, 0.3)' }}
-                                onClick={() => updatePurchaseOrderStatus(po.id, 'Received')}
-                                title="Mark Goods Received & Replenish Stock"
+                                style={{ padding: '5px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700, fontSize: '0.78rem' }}
+                                onClick={() => handleOpenSmsModal(po)}
+                                title="Send SMS to Supplier Phone"
                               >
-                                <PackageCheck size={14} /> Receive
+                                <Smartphone size={13} style={{ color: 'var(--accent-primary)' }} /> SMS
                               </button>
-                            )}
-                            <button 
-                              className="btn btn-secondary btn-sm"
-                              style={{ color: 'var(--danger)', padding: '6px' }}
-                              onClick={() => {
-                                confirmAction({
-                                  title: 'Delete Purchase Order',
-                                  message: `Are you sure you want to remove Purchase Order ${po.poNumber}?`,
-                                  onConfirm: () => deletePurchaseOrder(po.id)
-                                });
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                              <button 
+                                className="btn btn-secondary btn-sm"
+                                style={{ padding: '6px' }}
+                                onClick={() => copyPOLink(po)}
+                                title="Copy PO Web Share Link"
+                              >
+                                <Copy size={13} />
+                              </button>
+                              <button 
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => setViewingPO(po)}
+                                title="View Purchase Order Details"
+                              >
+                                <FileText size={14} /> View
+                              </button>
+                              {!isReceived && po.status !== 'Cancelled' && (
+                                <button 
+                                  className="btn btn-secondary btn-sm"
+                                  style={{ color: 'var(--success)', border: '1px solid rgba(34, 197, 94, 0.3)' }}
+                                  onClick={() => updatePurchaseOrderStatus(po.id, 'Received')}
+                                  title="Mark Goods Received & Replenish Stock"
+                                >
+                                  <PackageCheck size={14} /> Receive
+                                </button>
+                              )}
+                              <button 
+                                className="btn btn-secondary btn-sm"
+                                style={{ color: 'var(--danger)', padding: '6px' }}
+                                onClick={() => {
+                                  confirmAction({
+                                    title: 'Delete Purchase Order',
+                                    message: `Are you sure you want to remove Purchase Order ${po.poNumber}?`,
+                                    onConfirm: () => deletePurchaseOrder(po.id)
+                                  });
+                                }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+
+          {/* Mobile Card View */}
+          <div className="po-mobile-cards">
+            {filteredPOs.length === 0 ? (
+              <div className="glass-panel" style={{ padding: '32px 18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                No purchase orders found matching your search.
+              </div>
+            ) : (
+              filteredPOs.map(po => {
+                const isReceived = po.status === 'Received';
+                const isOrdered = po.status === 'Ordered';
+                return (
+                  <div key={po.id} className="po-mobile-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontWeight: 800, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.96rem' }}>
+                        {po.poNumber}
+                      </span>
+                      <span className={`status-badge ${
+                        isReceived ? 'status-paid' :
+                        isOrdered ? 'status-sent' :
+                        po.status === 'Cancelled' ? 'status-declined' : 'status-draft'
+                      }`}>
+                        {po.status}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+                        {po.supplierName}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Issued: {po.date ? new Date(po.date).toLocaleDateString() : '-'} · Due: {po.expectedDelivery ? new Date(po.expectedDelivery).toLocaleDateString() : '-'}
+                      </div>
+                    </div>
+
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', background: 'var(--surface-2, var(--subtle-bg))', padding: '8px 10px', borderRadius: '8px' }}>
+                      {po.items && po.items.length > 0 ? po.items.map(i => `${i.name} (x${i.quantity})`).join(', ') : 'No line items'}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+                        LKR {(Number(po.totalAmount) || 0).toLocaleString()}
+                      </div>
+                      {po.applyVat ? (
+                        <span style={{
+                          fontSize: '0.7rem', padding: '3px 8px', borderRadius: '6px',
+                          background: 'rgba(16, 185, 129, 0.12)', color: 'var(--success)',
+                          fontWeight: 700, border: '1px solid rgba(16, 185, 129, 0.25)',
+                          display: 'inline-flex', alignItems: 'center', gap: '3px'
+                        }}>
+                          <Check size={10} /> VAT {po.vatRate || 18}%
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '0.7rem', padding: '3px 8px', borderRadius: '6px', background: 'var(--subtle-bg)', color: 'var(--text-muted)' }}>
+                          Non-VAT
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="po-mobile-card-actions">
+                      <button
+                        className="btn btn-sm"
+                        style={{ background: '#25D366', color: '#ffffff', border: 'none', justifyContent: 'center', fontWeight: 700 }}
+                        onClick={() => sendPOViaWhatsApp(po)}
+                      >
+                        <MessageSquare size={14} /> WhatsApp
+                      </button>
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        style={{ justifyContent: 'center', fontWeight: 700 }}
+                        onClick={() => handleOpenSmsModal(po)}
+                      >
+                        <Smartphone size={14} style={{ color: 'var(--accent-primary)' }} /> SMS
+                      </button>
+                      <div className="po-mobile-card-icons">
+                        <button className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setViewingPO(po)}>
+                          <FileText size={14} /> View
+                        </button>
+                        {!isReceived && po.status !== 'Cancelled' && (
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            style={{ flex: 1, justifyContent: 'center', color: 'var(--success)', borderColor: 'rgba(34, 197, 94, 0.3)' }}
+                            onClick={() => updatePurchaseOrderStatus(po.id, 'Received')}
+                          >
+                            <PackageCheck size={14} /> Receive
+                          </button>
+                        )}
+                        <button className="btn btn-secondary btn-sm" style={{ padding: '0 10px' }} onClick={() => copyPOLink(po)} title="Copy link">
+                          <Copy size={14} />
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '0 10px', color: 'var(--danger)' }}
+                          onClick={() => {
+                            confirmAction({
+                              title: 'Delete Purchase Order',
+                              message: `Are you sure you want to remove Purchase Order ${po.poNumber}?`,
+                              onConfirm: () => deletePurchaseOrder(po.id)
+                            });
+                          }}
+                          title="Delete PO"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </>
       )}
 
       {/* ===== TAB 2: SUPPLIERS DIRECTORY ===== */}
@@ -838,7 +980,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
                   <div><strong>Address:</strong> {supplier.address || '-'}</div>
                 </div>
 
-                <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--subtle-border)', display: 'flex', justify: 'space-between', alignItems: 'center' }}>
+                <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--subtle-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     {purchaseOrders.filter(po => po.supplierId === supplier.id).length} Orders Issued
                   </span>
@@ -921,9 +1063,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
           }}
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(2, 6, 23, 0.78)', backdropFilter: 'blur(10px)',
+            background: 'rgba(2, 6, 23, 0.78)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999,
-            padding: '20px', animation: 'backdropFade 0.14s ease-out'
+            padding: '12px', animation: 'backdropFade 0.12s ease-out'
           }}
         >
           <div
@@ -935,171 +1077,194 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
               boxShadow: '0 30px 70px rgba(0,0,0,0.7)', animation: 'modalPop 0.16s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
-            <div className="modal-header">
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div className="modal-header" style={{ padding: '12px 16px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                 Issue Purchase Order
               </h3>
-              <button onClick={() => setShowPOModal(false)} className="btn btn-secondary" style={{ padding: '6px' }}>
+              <button onClick={() => setShowPOModal(false)} className="btn btn-secondary" style={{ padding: '6px', minHeight: '34px' }}>
                 <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleSavePO} style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form onSubmit={handleSavePO} style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="form-label">SELECT SUPPLIER *</label>
+                  <label className="form-label" style={{ marginBottom: '4px', fontSize: '0.68rem' }}>SELECT SUPPLIER *</label>
                   <CustomSelect 
                     value={poForm.supplierId}
                     onChange={handleSupplierChange}
                     options={suppliers.map(s => ({ 
                       value: s.id, 
-                      label: `${s.name} ${s.isVatRegistered ? '🟢 (VAT Reg)' : '⚪ (Non-VAT)'}` 
+                      label: `${s.name} ${s.isVatRegistered ? '(VAT 18%)' : '(Non-VAT)'}` 
                     }))}
                   />
                 </div>
                 <div>
-                  <label className="form-label">EXPECTED DELIVERY DATE</label>
+                  <label className="form-label" style={{ marginBottom: '4px', fontSize: '0.68rem' }}>EXPECTED DELIVERY DATE</label>
                   <DatePicker
                     value={poForm.expectedDelivery}
                     onChange={(val) => setPoForm({ ...poForm, expectedDelivery: val })}
                     placeholder="Select delivery date"
-                    style={{ width: '100%', height: '42px' }}
+                    style={{ width: '100%', height: '38px' }}
                   />
                 </div>
               </div>
 
-              {/* VAT Registration & Tax Setting */}
+              {/* VAT Setting (Fixed Default 18% from Settings) */}
               {(() => {
                 const currentSupplier = suppliers.find(s => s.id === poForm.supplierId);
                 return (
                   <div style={{
                     background: poForm.applyVat ? 'rgba(16, 185, 129, 0.08)' : 'var(--subtle-bg)',
                     border: poForm.applyVat ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid var(--subtle-border)',
-                    borderRadius: '14px',
-                    padding: '14px 18px',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '12px',
-                    transition: 'all 0.2s ease'
+                    gap: '10px'
                   }}>
-                    <label className="flex items-center gap-3 cursor-pointer" style={{ margin: 0 }}>
+                    <label className="flex items-center gap-2.5 cursor-pointer" style={{ margin: 0, minWidth: 0, flex: 1 }}>
                       <input 
                         type="checkbox"
                         checked={poForm.applyVat}
-                        onChange={(e) => setPoForm({ ...poForm, applyVat: e.target.checked })}
-                        style={{ width: '18px', height: '18px', accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                        onChange={(e) => setPoForm({ ...poForm, applyVat: e.target.checked, vatRate: DEFAULT_VAT_RATE })}
+                        style={{ width: '17px', height: '17px', accentColor: 'var(--accent-primary)', cursor: 'pointer', flexShrink: 0 }}
                       />
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-primary)' }}>
-                          Include VAT on this Purchase Order
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-primary)', lineHeight: 1.2 }}>
+                          Include VAT ({DEFAULT_VAT_RATE}%)
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '1px' }}>
                           {currentSupplier?.isVatRegistered 
-                            ? `🟢 Supplier is VAT Registered: ${currentSupplier.vatNumber || 'Active'}` 
-                            : '⚪ Supplier profile is Non-VAT (check box if you wish to apply VAT)'}
+                            ? `VAT Reg: ${currentSupplier.vatNumber || 'Active'}` 
+                            : 'Default 18% fixed from Settings'}
                         </div>
                       </div>
                     </label>
-
-                    {poForm.applyVat && (
-                      <div className="flex items-center gap-2">
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>VAT Rate:</span>
-                        <div style={{ position: 'relative', width: '90px' }}>
-                          <input 
-                            type="number"
-                            className="form-input"
-                            style={{ paddingRight: '22px', textAlign: 'right', fontWeight: 800, height: '36px' }}
-                            value={poForm.vatRate}
-                            onChange={(e) => setPoForm({ ...poForm, vatRate: Number(e.target.value) || 0 })}
-                          />
-                          <span style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 700 }}>%</span>
-                        </div>
-                      </div>
-                    )}
+                    <span style={{
+                      fontSize: '0.7rem', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', flexShrink: 0,
+                      background: poForm.applyVat ? 'rgba(16, 185, 129, 0.16)' : 'rgba(148, 163, 184, 0.12)',
+                      color: poForm.applyVat ? 'var(--success)' : 'var(--text-muted)',
+                      fontFamily: 'var(--font-mono)'
+                    }}>
+                      {poForm.applyVat ? `${DEFAULT_VAT_RATE}%` : '0%'}
+                    </span>
                   </div>
                 );
               })()}
 
               <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="form-label" style={{ margin: 0 }}>ORDER LINE ITEMS *</label>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={addPOLineItem}>
-                    <Plus size={13} /> Add Item Line
+                <div className="flex justify-between items-center" style={{ marginBottom: '6px' }}>
+                  <label className="form-label" style={{ margin: 0, fontSize: '0.68rem' }}>ORDER LINE ITEMS *</label>
+                  <button type="button" className="btn btn-secondary btn-sm" style={{ padding: '4px 10px', minHeight: '30px', fontSize: '0.76rem' }} onClick={addPOLineItem}>
+                    <Plus size={12} /> Add Line
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {poForm.items.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input 
-                        type="text" 
-                        className="form-input"
-                        placeholder="Item / Equipment Name"
-                        value={item.name}
-                        onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
-                        style={{ flex: 2 }}
-                      />
-                      <input 
-                        type="number" 
-                        className="form-input"
-                        placeholder="Qty"
-                        value={item.quantity}
-                        onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
-                        style={{ width: '80px' }}
-                      />
-                      <input 
-                        type="number" 
-                        className="form-input"
-                        placeholder="Unit Cost Price (LKR)"
-                        value={item.unitCost}
-                        onChange={(e) => handleItemChange(idx, 'unitCost', e.target.value)}
-                        style={{ width: '160px' }}
-                      />
-                      {poForm.items.length > 1 && (
-                        <button type="button" className="btn btn-secondary" style={{ color: 'var(--danger)', padding: '8px' }} onClick={() => removePOLineItem(idx)}>
-                          <Trash2 size={14} />
-                        </button>
+                    <div key={idx} style={{
+                      background: 'var(--surface-2, var(--subtle-bg))',
+                      border: '1px solid var(--border, var(--subtle-border))',
+                      borderRadius: '10px',
+                      padding: '8px 10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}>
+                      {/* Existing Inventory Item Quick Picker */}
+                      {inventory.length > 0 && (
+                        <select
+                          className="form-input"
+                          value={item.inventoryId || ''}
+                          onChange={(e) => handleSelectInventoryItem(idx, e.target.value)}
+                          style={{ width: '100%', height: '34px', fontSize: '0.8rem', padding: '0 8px' }}
+                        >
+                          <option value="">Select existing item (or type below)...</option>
+                          {inventory.map(inv => (
+                            <option key={inv.id} value={inv.id}>
+                              {inv.name} (Stock: {Number(inv.stock) || 0} · LKR {(Number(inv.costPrice || inv.price) || 0).toLocaleString()})
+                            </option>
+                          ))}
+                        </select>
                       )}
+
+                      <div style={{ display: 'grid', gridTemplateColumns: poForm.items.length > 1 ? '1fr 62px 104px 34px' : '1fr 62px 110px', gap: '6px', alignItems: 'end' }}>
+                        <div style={{ minWidth: 0 }}>
+                          <span style={{ display: 'block', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '2px', letterSpacing: '0.03em' }}>ITEM</span>
+                          <input 
+                            type="text" 
+                            className="form-input"
+                            placeholder="Item name"
+                            value={item.name}
+                            onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
+                            style={{ width: '100%', height: '36px', fontSize: '0.82rem', padding: '0 8px' }}
+                          />
+                        </div>
+                        <div>
+                          <span style={{ display: 'block', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '2px', letterSpacing: '0.03em' }}>QTY</span>
+                          <input 
+                            type="number" 
+                            min="1"
+                            className="form-input"
+                            placeholder="1"
+                            value={item.quantity}
+                            onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
+                            style={{ width: '100%', height: '36px', fontSize: '0.82rem', padding: '0 6px', textAlign: 'center', fontFamily: 'var(--font-mono)' }}
+                          />
+                        </div>
+                        <div>
+                          <span style={{ display: 'block', fontSize: '0.62rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '2px', letterSpacing: '0.03em' }}>COST (LKR)</span>
+                          <input 
+                            type="number" 
+                            min="0"
+                            step="any"
+                            className="form-input"
+                            placeholder="0"
+                            value={item.unitCost}
+                            onChange={(e) => handleItemChange(idx, 'unitCost', e.target.value)}
+                            style={{ width: '100%', height: '36px', fontSize: '0.82rem', padding: '0 8px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}
+                          />
+                        </div>
+                        {poForm.items.length > 1 && (
+                          <button type="button" className="btn btn-secondary" style={{ color: 'var(--danger)', padding: 0, width: '34px', height: '36px', minHeight: '36px', justifyContent: 'center' }} onClick={() => removePOLineItem(idx)} title="Remove line">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* Order Cost Breakdown Box */}
-              <div style={{ background: 'var(--subtle-bg)', padding: '16px 20px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '8px', border: '1px solid var(--subtle-border)' }}>
-                <div className="flex justify-between items-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  <span>Items Subtotal:</span>
+              <div style={{ background: 'var(--subtle-bg)', padding: '10px 14px', borderRadius: '10px', display: 'flex', flexDirection: 'column', gap: '4px', border: '1px solid var(--subtle-border)' }}>
+                <div className="flex justify-between items-center" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <span>Subtotal:</span>
                   <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>LKR {calculatePOSubtotal().toLocaleString()}</span>
                 </div>
-                
-                {poForm.applyVat ? (
-                  <div className="flex justify-between items-center text-sm" style={{ color: 'var(--success)' }}>
-                    <span style={{ fontWeight: 700 }}>VAT ({poForm.vatRate}%):</span>
-                    <span style={{ fontWeight: 800, fontFamily: 'var(--font-mono)' }}>+ LKR {calculatePOVatAmount().toLocaleString()}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between items-center text-xs" style={{ color: 'var(--text-muted)' }}>
-                    <span>Tax:</span>
-                    <span>Non-VAT / Exempt (LKR 0)</span>
-                  </div>
-                )}
-
-                <div style={{ height: '1px', background: 'var(--subtle-border)', margin: '4px 0' }}></div>
-
+                <div className="flex justify-between items-center" style={{ fontSize: '0.78rem', color: poForm.applyVat ? 'var(--success)' : 'var(--text-muted)' }}>
+                  <span style={{ fontWeight: poForm.applyVat ? 700 : 500 }}>
+                    {poForm.applyVat ? `VAT (${DEFAULT_VAT_RATE}%):` : 'VAT (Non-VAT):'}
+                  </span>
+                  <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                    {poForm.applyVat ? `+ LKR ${calculatePOVatAmount().toLocaleString()}` : 'LKR 0'}
+                  </span>
+                </div>
+                <div style={{ height: '1px', background: 'var(--subtle-border)', margin: '3px 0' }} />
                 <div className="flex justify-between items-center">
-                  <span style={{ fontWeight: 800, color: 'var(--text-primary)' }}>Estimated Total Order Value:</span>
-                  <span style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-primary)' }}>Total Order Value:</span>
+                  <span style={{ fontSize: '1.12rem', fontWeight: 900, color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)' }}>
                     LKR {calculatePOTotal().toLocaleString()}
                   </span>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3" style={{ marginTop: '10px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowPOModal(false)}>Cancel</button>
-                <button type="button" className="btn btn-secondary" onClick={() => savePOWithStatus('Draft')}>Save as Draft</button>
-                <button type="submit" className="btn btn-primary">Issue Purchase Order</button>
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto auto 1fr', gap: '8px', alignItems: 'center' }}>
+                <button type="button" className="btn btn-secondary" style={{ padding: '0 12px', minHeight: '40px', fontSize: '0.82rem' }} onClick={() => setShowPOModal(false)}>Cancel</button>
+                <button type="button" className="btn btn-secondary" style={{ padding: '0 12px', minHeight: '40px', fontSize: '0.82rem' }} onClick={() => savePOWithStatus('Draft')}>Draft</button>
+                <button type="submit" className="btn btn-primary" style={{ padding: '0 14px', minHeight: '40px', fontSize: '0.84rem', justifyContent: 'center', fontWeight: 700 }}>Issue PO</button>
               </div>
             </form>
           </div>
@@ -1125,9 +1290,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       {showSupplierModal && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.78)', backdropFilter: 'blur(10px)',
+          background: 'rgba(2, 6, 23, 0.78)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999,
-          padding: '20px', animation: 'backdropFade 0.14s ease-out'
+          padding: '12px', animation: 'backdropFade 0.12s ease-out'
         }}>
           <div className="glass-panel" style={{
             width: '100%', maxWidth: '520px', padding: 0, borderRadius: '20px',
@@ -1287,9 +1452,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       {newlyCreatedPO && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.82)', backdropFilter: 'blur(12px)',
+          background: 'rgba(2, 6, 23, 0.82)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100000,
-          padding: '20px', animation: 'backdropFade 0.16s ease-out'
+          padding: '12px', animation: 'backdropFade 0.12s ease-out'
         }}>
           <div className="glass-panel" style={{
             width: '100%', maxWidth: '540px', padding: 0, borderRadius: '24px',
@@ -1359,7 +1524,7 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 grid-compact gap-3">
                 <button 
                   className="btn btn-secondary"
                   onClick={() => generatePurchaseOrderPDF(newlyCreatedPO)}
@@ -1398,9 +1563,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       {viewingPO && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.78)', backdropFilter: 'blur(10px)',
+          background: 'rgba(2, 6, 23, 0.78)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999,
-          padding: '20px', animation: 'backdropFade 0.14s ease-out'
+          padding: '12px', animation: 'backdropFade 0.12s ease-out'
         }}>
           <div className="glass-panel" style={{
             width: '100%', maxWidth: '720px', padding: 0, borderRadius: '24px',
@@ -1590,6 +1755,38 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
                   </span>
                 </div>
               </div>
+
+              {/* Authorized Signature Footer Preview */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px', flexWrap: 'wrap', paddingTop: '12px', borderTop: '1px dashed var(--subtle-border)' }}>
+                <div style={{ minWidth: '170px' }}>
+                  {smsConfig?.authorizedSignature ? (
+                    <div style={{ height: '54px', display: 'flex', alignItems: 'flex-end', marginBottom: '4px' }}>
+                      <img
+                        src={smsConfig.authorizedSignature}
+                        alt="Authorized Signature"
+                        style={{ maxHeight: '52px', maxWidth: '160px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '2px 6px' }}
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ height: '32px' }} />
+                  )}
+                  <div style={{ borderTop: '1px solid var(--subtle-border)', paddingTop: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    Authorized Signature
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    Procurement Officer / Manager
+                  </div>
+                </div>
+                <div style={{ minWidth: '170px', textAlign: 'right' }}>
+                  <div style={{ height: smsConfig?.authorizedSignature ? '58px' : '32px' }} />
+                  <div style={{ borderTop: '1px solid var(--subtle-border)', paddingTop: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    Approved By
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    Management / Director
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1599,9 +1796,9 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
       {smsModalPO && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(2, 6, 23, 0.75)', backdropFilter: 'blur(8px)',
+          background: 'rgba(2, 6, 23, 0.78)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999,
-          padding: '20px', animation: 'backdropFade 0.15s ease-out'
+          padding: '12px', animation: 'backdropFade 0.12s ease-out'
         }}>
           <div className="glass-panel" style={{
             width: '100%', maxWidth: '520px', padding: 0, borderRadius: '22px',

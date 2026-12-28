@@ -3085,7 +3085,10 @@ export default function StoreContextProvider({ children }) {
           address: s.address,
           category: s.category || 'Supplies',
           paymentTerms: s.payment_terms || 'Net 30',
-          status: s.status || 'Active'
+          status: s.status || 'Active',
+          isVatRegistered: Boolean(s.is_vat_registered),
+          vatNumber: s.vat_number || '',
+          vatRate: s.vat_rate != null ? Number(s.vat_rate) : 18
         }));
         setSuppliers(loadedSuppliers);
         try { localStorage.setItem(`biz_data_${activeBusinessId}_suppliers`, JSON.stringify(loadedSuppliers)); } catch(e) {}
@@ -3102,6 +3105,10 @@ export default function StoreContextProvider({ children }) {
           expectedDelivery: p.expected_delivery_date,
           status: p.status || 'Draft',
           items: p.items || [],
+          subtotal: p.subtotal != null ? Number(p.subtotal) : (Number(p.total_amount) || 0),
+          applyVat: Boolean(p.apply_vat),
+          vatRate: p.vat_rate != null ? Number(p.vat_rate) : 18,
+          vatAmount: Number(p.vat_amount) || 0,
           totalAmount: Number(p.total_amount) || 0,
           paymentTerms: p.payment_terms || 'Net 30',
           notes: p.notes || ''
@@ -3179,7 +3186,7 @@ export default function StoreContextProvider({ children }) {
         tasks: ['id', 'user_id', 'title', 'description', 'due_date', 'status', 'priority', 'related_to', 'related_id'],
         activity_logs: ['id', 'user_id', 'log_type', 'message', 'details', 'log_timestamp'],
         suppliers: ['id', 'name', 'contact_person', 'email', 'phone', 'address', 'category', 'payment_terms', 'status'],
-        purchase_orders: ['id', 'po_number', 'supplier_id', 'supplier_name', 'date', 'expected_delivery_date', 'status', 'items', 'total_amount', 'payment_terms', 'notes']
+        purchase_orders: ['id', 'po_number', 'supplier_id', 'supplier_name', 'date', 'expected_delivery_date', 'status', 'items', 'notes']
       };
 
       const safeUpsertBatch = async (table, records, onConflict = 'id') => {
@@ -3419,7 +3426,10 @@ export default function StoreContextProvider({ children }) {
         address: s.address || '',
         category: s.category || 'Supplies',
         payment_terms: s.paymentTerms || 'Net 30',
-        status: s.status || 'Active'
+        status: s.status || 'Active',
+        is_vat_registered: Boolean(s.isVatRegistered),
+        vat_number: s.vatNumber || '',
+        vat_rate: s.vatRate != null ? Number(s.vatRate) : 18
       }));
 
       const poRecords = (purchaseOrders || []).map(po => ({
@@ -3431,6 +3441,10 @@ export default function StoreContextProvider({ children }) {
         expected_delivery_date: po.expectedDelivery || null,
         status: po.status || 'Draft',
         items: po.items || [],
+        subtotal: po.subtotal != null ? Number(po.subtotal) : (Number(po.totalAmount) || 0),
+        apply_vat: Boolean(po.applyVat),
+        vat_rate: po.vatRate != null ? Number(po.vatRate) : 18,
+        vat_amount: Number(po.vatAmount) || 0,
         total_amount: Number(po.totalAmount) || 0,
         payment_terms: po.paymentTerms || 'Net 30',
         notes: po.notes || ''
@@ -5271,7 +5285,10 @@ export default function StoreContextProvider({ children }) {
     address: s.address || '',
     category: s.category || 'Supplies',
     payment_terms: s.paymentTerms || 'Net 30',
-    status: s.status || 'Active'
+    status: s.status || 'Active',
+    is_vat_registered: Boolean(s.isVatRegistered),
+    vat_number: s.vatNumber || '',
+    vat_rate: s.vatRate != null ? Number(s.vatRate) : 18
   });
 
   const mapPOToRow = (po) => ({
@@ -5284,6 +5301,10 @@ export default function StoreContextProvider({ children }) {
     expected_delivery_date: po.expectedDelivery || null,
     status: po.status || 'Draft',
     items: po.items || [],
+    subtotal: po.subtotal != null ? Number(po.subtotal) : (Number(po.totalAmount) || 0),
+    apply_vat: Boolean(po.applyVat),
+    vat_rate: po.vatRate != null ? Number(po.vatRate) : 18,
+    vat_amount: Number(po.vatAmount) || 0,
     total_amount: Number(po.totalAmount) || 0,
     payment_terms: po.paymentTerms || 'Net 30',
     notes: po.notes || ''

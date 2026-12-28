@@ -6025,3 +6025,111 @@ textarea:focus,
 .hover-lift {
   transition-duration: 0.12s !important;
 }
+
+/* ── Dedicated Mobile Card Switcher (Procurement POs & Compact Lists) ── */
+.po-desktop-table {
+  display: block;
+}
+
+.po-mobile-cards {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .po-desktop-table {
+    display: none !important;
+  }
+
+  .po-mobile-cards {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Expert Mobile Ergonomics & Touch Safety */
+  .main-content,
+  .content-area {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .page-hero {
+    padding: 14px !important;
+    margin-bottom: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on focused form controls */
+  input[type="text"],
+  input[type="email"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="password"],
+  input[type="search"],
+  select,
+  textarea,
+  .form-input,
+  .form-textarea {
+    font-size: 16px !important;
+  }
+
+  /* Consistent comfortable touch targets */
+  .btn:not(.btn-sm):not(.dash-seg-btn) {
+    min-height: 42px;
+  }
+
+  .btn-sm {
+    min-height: 36px;
+  }
+
+  /* Better safe-area handling for bottom dock */
+  .mobile-bottom-dock {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* Use dynamic viewport height for modals on mobile browsers */
+  .app-modal-dialog,
+  .modal-content,
+  .modal-card {
+    max-height: 92dvh !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Clean mobile card padding */
+  .glass-panel,
+  .card {
+    border-radius: 14px;
+  }
+
+  /* Smooth horizontal scrolling for wide data tables */
+  .table-container {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+}
+
+.po-mobile-card {
+  background: var(--surface, var(--card-bg));
+  border: 1px solid var(--border, var(--subtle-border));
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.po-mobile-card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, var(--subtle-border));
+}
+
+.po-mobile-card-icons {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
