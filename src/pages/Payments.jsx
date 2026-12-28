@@ -46,7 +46,13 @@ const Payments = () => {
     const down = Math.max(0, Math.min(remainingToPay, Number(downVal) || 0));
     const cnt = Math.max(2, Math.min(24, Number(countVal) || 3));
     const raw = generateInstallmentSchedule(remainingToPay, cnt, down, startVal, freqVal);
-    const rows = Array.isArray(raw) ? raw : (Array.isArray(raw?.schedule) ? raw.schedule : []);
+    const rows = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.installments)
+        ? raw.installments
+        : Array.isArray(raw?.schedule)
+          ? raw.schedule
+          : [];
     setCustomSchedule(rows.map((r, i) => ({
       ...r,
       installmentNo: i + 1,
@@ -58,12 +64,19 @@ const Payments = () => {
   useEffect(() => {
     if (showInstallmentModal && selectedDoc) {
       const existing = selectedDoc.rawInv?.installmentPlan;
-      if (existing?.enabled && Array.isArray(existing.schedule) && existing.schedule.length > 0) {
-        setInstCount(existing.count || existing.schedule.length);
+      const existingRows = Array.isArray(existing?.installments)
+        ? existing.installments
+        : Array.isArray(existing?.schedule)
+          ? existing.schedule
+          : Array.isArray(existing?.schedule?.installments)
+            ? existing.schedule.installments
+            : [];
+      if (existing?.enabled && existingRows.length > 0) {
+        setInstCount(existing.count || existingRows.length);
         setInstDown(String(existing.downPayment || 0));
         setInstFreq(existing.frequency || 'Monthly');
         setInstStart(existing.startDate || new Date().toISOString().split('T')[0]);
-        setCustomSchedule(existing.schedule.map((r, i) => ({
+        setCustomSchedule(existingRows.map((r, i) => ({
           ...r,
           installmentNo: i + 1,
           dueDate: r.dueDate || r.date || '',
@@ -92,7 +105,13 @@ const Payments = () => {
     const down = Math.max(0, Math.min(remainingToPay, Number(instDown) || 0));
     const cnt = customSchedule.length || Math.max(2, Math.min(24, Number(instCount) || 3));
     const rawGen = generateInstallmentSchedule ? generateInstallmentSchedule(remainingToPay, cnt, down, instStart, instFreq) : [];
-    const genSchedule = Array.isArray(rawGen) ? rawGen : (Array.isArray(rawGen?.schedule) ? rawGen.schedule : []);
+    const genSchedule = Array.isArray(rawGen)
+      ? rawGen
+      : Array.isArray(rawGen?.installments)
+        ? rawGen.installments
+        : Array.isArray(rawGen?.schedule)
+          ? rawGen.schedule
+          : [];
     const schedule = customSchedule.length > 0
       ? customSchedule.map((r, i) => ({
           installmentNo: i + 1,
@@ -109,7 +128,8 @@ const Payments = () => {
       remainingBase: remainingToPay,
       frequency: instFreq,
       startDate: instStart,
-      schedule
+      schedule,
+      installments: schedule
     };
     updateInvoiceInstallmentPlan(selectedDoc.id, plan);
     setSelectedDoc(prev => prev ? { ...prev, rawInv: { ...(prev.rawInv || {}), installmentPlan: plan } } : prev);

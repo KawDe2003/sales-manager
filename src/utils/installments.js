@@ -4,7 +4,13 @@
  */
 export function computeInstallmentStatus(invoice, payments = []) {
   const plan = invoice?.installmentPlan;
-  const rawRows = Array.isArray(plan?.schedule) ? plan.schedule : [];
+  const rawRows = Array.isArray(plan?.installments)
+    ? plan.installments
+    : Array.isArray(plan?.schedule)
+      ? plan.schedule
+      : Array.isArray(plan?.schedule?.installments)
+        ? plan.schedule.installments
+        : [];
   if (!plan?.enabled || rawRows.length === 0) {
     return { rows: [], paidCount: 0, totalCount: 0, nextDue: null, totalRemaining: 0 };
   }

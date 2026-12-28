@@ -227,6 +227,7 @@ const Settings = () => {
   };
 
   const logoInputRef = useRef(null);
+  const signatureInputRef = useRef(null);
   const faviconInputRef = useRef(null);
 
   const handleRefreshBalance = async () => {
@@ -1861,6 +1862,118 @@ GRANT EXECUTE ON FUNCTION public.get_shared_document(text, text) TO anon, authen
                         }
                       }}
                       title="Remove Logo"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Authorized Signature (PO, Invoices, Quotations, Receipts) */}
+            <div className="form-group" style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--border, var(--panel-border))' }}>
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Authorized Signature <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>(Purchase Orders, Invoices, Quotes &amp; Receipts)</span></span>
+                {smsConfig.authorizedSignature && (
+                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <CheckCircle2 size={13} /> Active
+                  </span>
+                )}
+              </label>
+
+              <input
+                ref={signatureInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) {
+                    try {
+                      const compressed = await compressImageFile(file, 420, 160, 0.92);
+                      const nextConfig = {
+                        ...smsConfig,
+                        authorizedSignature: compressed
+                      };
+                      const syncRes = await updateSmsConfig(nextConfig);
+                      initialConfigSnapshot.current = getComparableConfig(nextConfig);
+                      if (syncRes && syncRes.ok === false) {
+                        showNotification('Signature saved locally, but cloud sync failed: ' + (syncRes.error || 'Check database permissions'), 'warning');
+                      } else {
+                        showNotification('Authorized signature saved and applied to official PDFs!');
+                      }
+                    } catch (err) {
+                      showNotification('Could not process signature image: ' + err.message, 'warning');
+                    }
+                  }
+                }}
+              />
+
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                padding: '14px',
+                borderRadius: '12px',
+                border: '1px solid var(--border, var(--panel-border))',
+                background: 'var(--surface-2, rgba(255,255,255,0.03))',
+                flexWrap: 'wrap'
+              }}>
+                <div style={{
+                  width: '150px',
+                  height: '58px',
+                  borderRadius: '8px',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  padding: '4px'
+                }}>
+                  {smsConfig.authorizedSignature ? (
+                    <img
+                      src={smsConfig.authorizedSignature}
+                      alt="Authorized Signature"
+                      style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>No signature</span>
+                  )}
+                </div>
+
+                <div style={{ flex: 1, minWidth: '180px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)' }}>
+                    {smsConfig.authorizedSignature ? 'Authorized Signature Uploaded' : 'Upload Authorized Signature'}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Transparent PNG or clean white-background photo of your signature
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ padding: '8px 14px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+                    onClick={() => signatureInputRef.current?.click()}
+                  >
+                    <Upload size={14} /> {smsConfig.authorizedSignature ? 'Change' : 'Upload'}
+                  </button>
+                  {smsConfig.authorizedSignature && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 12px', fontSize: '0.82rem', color: 'var(--danger)', borderColor: 'rgba(239, 68, 68, 0.25)' }}
+                      onClick={async () => {
+                        const nextConfig = { ...smsConfig, authorizedSignature: '' };
+                        await updateSmsConfig(nextConfig);
+                        initialConfigSnapshot.current = getComparableConfig(nextConfig);
+                        showNotification('Authorized signature removed.');
+                      }}
+                      title="Remove Signature"
                     >
                       <Trash2 size={14} />
                     </button>

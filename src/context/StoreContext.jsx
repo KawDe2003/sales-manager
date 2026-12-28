@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { appConfirm } from '../utils/appDialog';
 import { supabase, getSupabaseClient, getBusinessDbConfig, saveBusinessDbConfig, testDatabaseConnection } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import ConfirmModal from '../components/ConfirmModal';
@@ -194,6 +195,30 @@ export const getNextSequentialReceiptNumber = (payments = [], config = {}) => {
   });
 
   const nextNum = highestNum > 0 ? highestNum + 1 : (payments || []).length + 1;
+  return {
+    nextNumber: nextNum,
+    formattedNumber: `${prefix}${nextNum}`
+  };
+};
+
+export const getNextSequentialPONumber = (purchaseOrders = [], config = {}) => {
+  const prefix = config.poPrefix || 'PO-';
+  const prefixEscaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${prefixEscaped}(\\d+)$`, 'i');
+
+  let highestNum = 0;
+  (purchaseOrders || []).forEach(po => {
+    const raw = String(po.poNumber || po.po_number || '').trim();
+    const match = raw.match(pattern);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (!isNaN(n) && n < 10000 && n > highestNum) {
+        highestNum = n;
+      }
+    }
+  });
+
+  const nextNum = highestNum + 1;
   return {
     nextNumber: nextNum,
     formattedNumber: `${prefix}${nextNum}`
@@ -1156,6 +1181,8 @@ export default function StoreContextProvider({ children }) {
         p: payments.length,
         t: tasks.length,
         fa: (fixedAssets || []).length,
+        sup: (suppliers || []).length,
+        po: (purchaseOrders || []).length,
         sms: cleanSms
       });
     } catch {
@@ -1192,7 +1219,7 @@ export default function StoreContextProvider({ children }) {
       clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
     }
-  }, [customers, inventory, invoices, quotes, leads, expenses, fixedAssets, payments, tasks, smsConfig]);
+  }, [customers, inventory, invoices, quotes, leads, expenses, fixedAssets, payments, tasks, suppliers, purchaseOrders, smsConfig]);
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -3152,7 +3179,7 @@ export default function StoreContextProvider({ children }) {
         tasks: ['id', 'user_id', 'title', 'description', 'due_date', 'status', 'priority', 'related_to', 'related_id'],
         activity_logs: ['id', 'user_id', 'log_type', 'message', 'details', 'log_timestamp'],
         suppliers: ['id', 'name', 'contact_person', 'email', 'phone', 'address', 'category', 'payment_terms', 'status'],
-        purchase_orders: ['id', 'po_number', 'supplier_id', 'supplier_name', 'date', 'expected_delivery_date', 'status', 'items', 'notes']
+        purchase_orders: ['id', 'po_number', 'supplier_id', 'supplier_name', 'date', 'expected_delivery_date', 'status', 'items', 'total_amount', 'payment_terms', 'notes']
       };
 
       const safeUpsertBatch = async (table, records, onConflict = 'id') => {
@@ -5234,20 +5261,76 @@ export default function StoreContextProvider({ children }) {
   };
 
   // --- PROCUREMENT & SUPPLIER MANAGEMENT CRUD ---
+  const mapSupplierToRow = (s) => ({
+    id: toUuid(s.id),
+    business_id: activeBusinessId,
+    name: s.name || '',
+    contact_person: s.contactPerson || '',
+    email: s.email || '',
+    phone: s.phone || '',
+    address: s.address || '',
+    category: s.category || 'Supplies',
+    payment_terms: s.paymentTerms || 'Net 30',
+    status: s.status || 'Active'
+  });
+
+  const mapPOToRow = (po) => ({
+    id: toUuid(po.id),
+    business_id: activeBusinessId,
+    po_number: po.poNumber || 'PO-1',
+    supplier_id: isUuid(po.supplierId) ? po.supplierId : null,
+    supplier_name: po.supplierName || '',
+    date: po.date || new Date().toISOString().split('T')[0],
+    expected_delivery_date: po.expectedDelivery || null,
+    status: po.status || 'Draft',
+    items: po.items || [],
+    total_amount: Number(po.totalAmount) || 0,
+    payment_terms: po.paymentTerms || 'Net 30',
+    notes: po.notes || ''
+  });
+
   const addSupplier = (supplierData) => {
-    const newSup = { ...supplierData, id: `sup-${Date.now()}`, status: 'Active' };
+    const newSup = { ...supplierData, id: supplierData.id || `sup-${Date.now()}`, status: supplierData.status || 'Active' };
     setSuppliers(prev => [newSup, ...prev]);
+    getSupabaseClient(activeBusinessId)
+      .from('suppliers')
+      .upsert(mapSupplierToRow(newSup), { onConflict: 'id' })
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to save supplier:', error.message);
+      });
     showNotification(`Supplier "${newSup.name}" added!`, 'success');
+    return newSup;
   };
 
   const updateSupplier = (id, data) => {
-    setSuppliers(prev => prev.map(s => s.id === id ? { ...s, ...data } : s));
+    let updatedSup = null;
+    setSuppliers(prev => prev.map(s => {
+      if (s.id === id) {
+        updatedSup = { ...s, ...data };
+        return updatedSup;
+      }
+      return s;
+    }));
+    const target = updatedSup || { ...(suppliers.find(s => s.id === id) || {}), ...data, id };
+    getSupabaseClient(activeBusinessId)
+      .from('suppliers')
+      .upsert(mapSupplierToRow(target), { onConflict: 'id' })
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to update supplier:', error.message);
+      });
     showNotification('Supplier details updated!', 'success');
   };
 
   const deleteSupplier = (id) => {
     const target = suppliers.find(s => s.id === id);
     setSuppliers(prev => prev.filter(s => s.id !== id));
+    getSupabaseClient(activeBusinessId)
+      .from('suppliers')
+      .delete()
+      .eq('id', toUuid(id))
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to delete supplier:', error.message);
+      });
     showNotification(`Supplier "${target?.name || ''}" removed.`, 'info');
   };
 
@@ -5303,7 +5386,7 @@ export default function StoreContextProvider({ children }) {
       ...poData,
       id: poData.id || `po-${Date.now()}`,
       shareKey: poData.shareKey || `po_${Math.random().toString(36).substring(2, 9)}_${Date.now()}`,
-      poNumber: poData.poNumber || `PO-${1000 + purchaseOrders.length + 1}`,
+      poNumber: poData.poNumber || getNextSequentialPONumber(purchaseOrders, smsConfig).formattedNumber,
       supplierName: poData.supplierName || matchedSupplier?.name || 'Unknown Supplier',
       supplierPhone: poData.supplierPhone || matchedSupplier?.phone || '',
       supplierEmail: poData.supplierEmail || matchedSupplier?.email || '',
@@ -5321,6 +5404,12 @@ export default function StoreContextProvider({ children }) {
     };
 
     setPurchaseOrders(prev => [newPO, ...prev]);
+    getSupabaseClient(activeBusinessId)
+      .from('purchase_orders')
+      .upsert(mapPOToRow(newPO), { onConflict: 'id' })
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to save purchase order:', error.message);
+      });
     addLog('Procurement', `Issued Purchase Order ${newPO.poNumber} to ${newPO.supplierName} (Total: LKR ${totalAmount.toLocaleString()}${applyVat ? ` incl. ${vatRate}% VAT` : ' Non-VAT'})`);
     showNotification(`Purchase Order #${newPO.poNumber} created!`, 'success');
 
@@ -5331,10 +5420,12 @@ export default function StoreContextProvider({ children }) {
   };
 
   const updatePurchaseOrderStatus = (id, newStatus) => {
+    let updatedPO = null;
     setPurchaseOrders(prev => prev.map(po => {
       if (po.id === id) {
         const oldStatus = po.status;
         const updated = { ...po, status: newStatus };
+        updatedPO = updated;
         
         if (newStatus === 'Received' && oldStatus !== 'Received') {
           fulfillPurchaseOrderItems(updated);
@@ -5346,11 +5437,25 @@ export default function StoreContextProvider({ children }) {
       }
       return po;
     }));
+    const target = updatedPO || { ...(purchaseOrders.find(p => p.id === id) || {}), id, status: newStatus };
+    getSupabaseClient(activeBusinessId)
+      .from('purchase_orders')
+      .upsert(mapPOToRow(target), { onConflict: 'id' })
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to update purchase order status:', error.message);
+      });
   };
 
   const deletePurchaseOrder = (id) => {
     const po = purchaseOrders.find(p => p.id === id);
     setPurchaseOrders(prev => prev.filter(p => p.id !== id));
+    getSupabaseClient(activeBusinessId)
+      .from('purchase_orders')
+      .delete()
+      .eq('id', toUuid(id))
+      .then(({ error }) => {
+        if (error) console.warn('[Supabase] Failed to delete purchase order:', error.message);
+      });
     showNotification(`Purchase Order #${po?.poNumber || ''} deleted.`, 'info');
   };
 
@@ -6127,10 +6232,16 @@ export default function StoreContextProvider({ children }) {
         return { success: false, error: errorMsg };
       }
 
-      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      if (typeof window !== 'undefined') {
         const preview = String(rawMessage || '').trim();
-        const shortMsg = preview.length > 140 ? `${preview.slice(0, 140)}…` : preview;
-        if (!window.confirm(`Send SMS to ${cleanPhone}?\n\n"${shortMsg}"`)) {
+        const shortMsg = preview.length > 240 ? `${preview.slice(0, 240)}…` : preview;
+        const ok = await appConfirm({
+          title: `Send SMS to ${cleanPhone}`,
+          message: shortMsg,
+          confirmText: 'Send SMS',
+          cancelText: 'Cancel'
+        });
+        if (!ok) {
           return { success: false, cancelled: true, error: 'Cancelled by user' };
         }
       }
@@ -6197,10 +6308,16 @@ export default function StoreContextProvider({ children }) {
         return { success: false, error: 'No valid numbers' };
       }
 
-      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      if (typeof window !== 'undefined') {
         const preview = String(rawMessage || '').trim();
-        const shortMsg = preview.length > 140 ? `${preview.slice(0, 140)}…` : preview;
-        if (!window.confirm(`Send Bulk SMS to ${cleanPhones.length} recipient(s)?\n\n"${shortMsg}"`)) {
+        const shortMsg = preview.length > 240 ? `${preview.slice(0, 240)}…` : preview;
+        const ok = await appConfirm({
+          title: `Send Bulk SMS (${cleanPhones.length} recipients)`,
+          message: shortMsg,
+          confirmText: 'Send Broadcast',
+          cancelText: 'Cancel'
+        });
+        if (!ok) {
           return { success: false, cancelled: true, error: 'Cancelled by user' };
         }
       }
@@ -6371,7 +6488,7 @@ export default function StoreContextProvider({ children }) {
       activityLogs, addLog, recordAuditLog, clearActivityLogs,
       addCustomerNote,
       deleteInvoice, deleteQuote,
-      getNextSequentialInvoiceNumber, getNextSequentialQuoteNumber, getNextSequentialReceiptNumber,
+      getNextSequentialInvoiceNumber, getNextSequentialQuoteNumber, getNextSequentialReceiptNumber, getNextSequentialPONumber,
       smsConfig, updateSmsConfig, fetchSmsBalance, triggerSMS, sendDirectSMS, sendBulkSMSArray, handleTestSms,
       dashboardConfig, updateDashboardConfig, DEFAULT_DASHBOARD_CONFIG,
       teamMembers, addTeamMember, updateTeamMember, updateTeamMemberRole, toggleTeamMemberStatus, deleteTeamMember, resetUserPassword,

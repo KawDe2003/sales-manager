@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { supabase, CANONICAL_SUPABASE_URL, CANONICAL_SUPABASE_ANON_KEY } from '../lib/supabase';
 import { StoreContext } from '../context/StoreContext';
+import { appConfirm } from '../utils/appDialog';
 
 const BUCKET = 'temp-uploads';
 const MAX_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -180,7 +181,13 @@ export default function TempFiles() {
   };
 
   const handleDelete = async (file) => {
-    if (!window.confirm(`Delete "${file.displayName}"?`)) return;
+    const ok = await appConfirm({
+      title: 'Delete Temporary File',
+      message: `Delete "${file.displayName}" permanently?`,
+      confirmText: 'Delete',
+      danger: true
+    });
+    if (!ok) return;
     try {
       const { error: delErr } = await supabase.storage.from(BUCKET).remove([file.name]);
       if (delErr) throw delErr;

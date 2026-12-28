@@ -67,13 +67,19 @@ const Procurement = () => {
   const activeSuppliersCount = suppliers.length;
   const lowStockItems = inventory.filter(item => (Number(item.stock) || 0) <= (Number(item.reorderLevel) || 5));
 
-  // Filter Purchase Orders
+  // Filter & Sort Purchase Orders sequentially (PO-1, PO-2, ...)
   const filteredPOs = purchaseOrders.filter(po => {
     const searchMatch = (po.poNumber || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                         (po.supplierName || '').toLowerCase().includes(searchTerm.toLowerCase());
     const statusMatch = statusFilter === 'All' || po.status === statusFilter;
     return searchMatch && statusMatch;
-  });
+  }).sort((a, b) =>
+    String(a.poNumber || a.po_number || '').localeCompare(
+      String(b.poNumber || b.po_number || ''),
+      undefined,
+      { numeric: true, sensitivity: 'base' }
+    )
+  );
 
   // Filter Suppliers
   const filteredSuppliers = suppliers.filter(s => 

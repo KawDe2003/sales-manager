@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Send, MessageSquare, Users, AlertCircle, CheckCircle2 } from 'lucide-react';
 import CustomSelect from './CustomSelect';
 import { StoreContext } from '../context/StoreContext';
+import { appConfirm } from '../utils/appDialog';
 
 export default function GymSmsTab() {
   const { showNotification } = useContext(StoreContext);
@@ -65,9 +66,11 @@ export default function GymSmsTab() {
       showNotification('Please enter a message to send.', 'error');
       return;
     }
-    const confirmed = window.confirm(
-      `Send bulk SMS to ~${audienceCount} ${audience} member(s) of ${activeGymObj.name}?\n\nMessage (${smsSegments} SMS segment${smsSegments > 1 ? 's' : ''}):\n"${message.trim()}"`
-    );
+    const confirmed = await appConfirm({
+      title: `Send Bulk SMS (${activeGymObj.name})`,
+      message: `Send to ~${audienceCount} ${audience} member(s) (${smsSegments} SMS segment${smsSegments > 1 ? 's' : ''}):\n\n"${message.trim()}"`,
+      confirmText: 'Send Bulk SMS'
+    });
     if (!confirmed) return;
 
     setSending(true);

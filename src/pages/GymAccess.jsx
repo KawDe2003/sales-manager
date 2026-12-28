@@ -9,6 +9,7 @@ import GymMembershipsTab from '../components/GymMembershipsTab';
 import GymAttendanceTab from '../components/GymAttendanceTab';
 import GymSmsTab from '../components/GymSmsTab';
 import { StoreContext } from '../context/StoreContext';
+import { appConfirm } from '../utils/appDialog';
 
 export default function GymAccess() {
   const { showNotification } = useContext(StoreContext);
@@ -288,7 +289,13 @@ export default function GymAccess() {
   };
 
   const handleDeleteUser = async (acc) => {
-    if (!window.confirm(`Permanently remove login access for ${acc.name} (${acc.role}) from ${acc.gymName}?`)) return;
+    const ok = await appConfirm({
+      title: 'Remove Login Access',
+      message: `Permanently remove login access for ${acc.name} (${acc.role}) from ${acc.gymName}?`,
+      confirmText: 'Remove Access',
+      danger: true
+    });
+    if (!ok) return;
     try {
       const res = await fetch('/api/gym-access', {
         method: 'POST',

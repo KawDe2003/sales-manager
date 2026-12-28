@@ -4,6 +4,7 @@ import { Search, RefreshCw, Pencil, Trash2, X, Users, Calendar, Save, History, D
 import CustomSelect from './CustomSelect';
 import { downloadFriendlyCSV, excelPhone, prettyDate } from '../utils/csvExport';
 import { StoreContext } from '../context/StoreContext';
+import { appConfirm } from '../utils/appDialog';
 
 const toDateInput = (val) => {
   if (!val) return '';
@@ -218,7 +219,13 @@ export default function GymMembershipsTab() {
   };
 
   const handleDeleteHistoryRow = async (row) => {
-    if (!window.confirm(`Delete membership record #${row.memberPackageId}?`)) return;
+    const ok = await appConfirm({
+      title: 'Delete Membership Record',
+      message: `Delete membership record #${row.memberPackageId}?`,
+      confirmText: 'Delete',
+      danger: true
+    });
+    if (!ok) return;
     try {
       const res = await fetch('/api/gym-memberships', {
         method: 'POST',
@@ -280,7 +287,13 @@ export default function GymMembershipsTab() {
 
   const handleDeletePackage = async (m) => {
     if (!m.memberPackageId) return;
-    if (!window.confirm(`Remove the mistaken package record for ${m.name}?`)) return;
+    const ok = await appConfirm({
+      title: 'Remove Package Record',
+      message: `Remove the mistaken package record for ${m.name}?`,
+      confirmText: 'Remove',
+      danger: true
+    });
+    if (!ok) return;
     try {
       const res = await fetch('/api/gym-memberships', {
         method: 'POST',

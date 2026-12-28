@@ -3,12 +3,12 @@
 :root,
 [data-theme='dark'] {
   /* ===== UNIFIED SYSTEM CSS VARIABLE TOKENS ===== */
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-2: #18181b;
-  --text: #fafafa;
-  --muted: #a1a1aa;
-  --border: rgba(255, 255, 255, 0.08);
+  --bg: #151821;
+  --surface: #1c212c;
+  --surface-2: #242a38;
+  --text: #f8fafc;
+  --muted: #b0b8c8;
+  --border: rgba(255, 255, 255, 0.11);
   --accent: #0284c7;
   --accent-fg: #ffffff;
   --success: #10b981;
@@ -5974,4 +5974,54 @@ textarea:focus,
   .gym-stat-value {
     font-size: 1.18rem;
   }
+}
+
+/* ── Snappy Performance Mode (Eliminate Laggy Multi-Layer Blur & Slow Animations) ── */
+.glass-panel,
+.card,
+.app-sidebar,
+.layout-header,
+.top-header,
+.mobile-bottom-dock,
+.customizer-drawer-panel {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.app-modal-backdrop,
+.modal-overlay,
+.modal-backdrop,
+.customizer-drawer-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(8, 10, 16, 0.72) !important;
+  animation-duration: 0.1s !important;
+}
+
+[data-theme='light'] .app-modal-backdrop,
+[data-theme='light'] .modal-overlay,
+[data-theme='light'] .modal-backdrop,
+[data-theme='light'] .customizer-drawer-overlay {
+  background: rgba(15, 23, 42, 0.45) !important;
+}
+
+.app-modal-dialog,
+.modal-content,
+.modal-card,
+.customizer-drawer-panel {
+  animation-duration: 0.12s !important;
+}
+
+.tab-content,
+.page-transition,
+[style*="animation: fadeIn"],
+[style*="animation:fadeIn"] {
+  animation-duration: 0.1s !important;
+}
+
+.btn,
+.nav-item,
+.sidebar a,
+.hover-lift {
+  transition-duration: 0.12s !important;
 }

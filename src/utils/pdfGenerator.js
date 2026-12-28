@@ -1863,6 +1863,16 @@ export const generatePurchaseOrderPDF = (poData) => {
 
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.4);
+    // Optional uploaded authorized signature image
+    if (savedConfig?.authorizedSignature) {
+      try {
+        const sigStr = String(savedConfig.authorizedSignature);
+        const sigFmt = sigStr.includes('image/jpeg') || sigStr.includes('image/jpg') ? 'JPEG' : sigStr.includes('image/webp') ? 'WEBP' : 'PNG';
+        doc.addImage(sigStr, sigFmt, 14, finalSigY - 4, 48, 17, undefined, 'FAST');
+      } catch (sigErr) {
+        console.warn('[PO PDF Signature Warning]', sigErr?.message);
+      }
+    }
     // Left signature
     doc.line(14, finalSigY + 15, 85, finalSigY + 15);
     doc.setFontSize(8);
@@ -2064,6 +2074,15 @@ export const generatePaymentReceiptPDF = (paymentData = {}, arg2 = {}, arg3 = {}
 
     // Official Notes & Signatures
     currentY += 40;
+    if (savedConfig?.authorizedSignature) {
+      try {
+        const sigStr = String(savedConfig.authorizedSignature);
+        const sigFmt = sigStr.includes('image/jpeg') || sigStr.includes('image/jpg') ? 'JPEG' : sigStr.includes('image/webp') ? 'WEBP' : 'PNG';
+        doc.addImage(sigStr, sigFmt, 14, currentY - 19, 48, 17, undefined, 'FAST');
+      } catch (sigErr) {
+        console.warn('[Receipt PDF Signature Warning]', sigErr?.message);
+      }
+    }
     doc.setDrawColor(203, 213, 225);
     doc.line(14, currentY, 80, currentY);
     doc.setFontSize(8.5);
