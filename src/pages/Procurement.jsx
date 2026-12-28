@@ -1757,35 +1757,34 @@ Please confirm receipt of this order and acknowledge your dispatch schedule. Tha
               </div>
 
               {/* Authorized Signature Footer Preview */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '20px', flexWrap: 'wrap', paddingTop: '12px', borderTop: '1px dashed var(--subtle-border)' }}>
-                <div style={{ minWidth: '170px' }}>
-                  {smsConfig?.authorizedSignature ? (
-                    <div style={{ height: '54px', display: 'flex', alignItems: 'flex-end', marginBottom: '4px' }}>
-                      <img
-                        src={smsConfig.authorizedSignature}
-                        alt="Authorized Signature"
-                        style={{ maxHeight: '52px', maxWidth: '160px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '2px 6px' }}
-                      />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '20px', alignItems: 'end', paddingTop: '14px', borderTop: '1px dashed var(--subtle-border)' }}>
+                {[
+                  { role: 'Authorized Signature', subtitle: 'Procurement Officer / Manager' },
+                  { role: 'Approved By', subtitle: 'Management / Director' }
+                ].map((sig) => (
+                  <div key={sig.role} style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    {smsConfig?.authorizedSignature ? (
+                      <div style={{ height: '54px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '4px', width: '100%' }}>
+                        <img
+                          src={smsConfig.authorizedSignature}
+                          alt={sig.role}
+                          style={{ maxHeight: '50px', maxWidth: '148px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '2px 6px' }}
+                        />
+                      </div>
+                    ) : (
+                      <div style={{ height: '32px' }} />
+                    )}
+                    <div style={{ width: '100%', borderTop: '1px solid var(--subtle-border)', paddingTop: '6px', fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Kawshalya De Silva
                     </div>
-                  ) : (
-                    <div style={{ height: '32px' }} />
-                  )}
-                  <div style={{ borderTop: '1px solid var(--subtle-border)', paddingTop: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                    Authorized Signature
+                    <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', marginTop: '1px' }}>
+                      {sig.role}
+                    </div>
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                      {sig.subtitle}
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Procurement Officer / Manager
-                  </div>
-                </div>
-                <div style={{ minWidth: '170px', textAlign: 'right' }}>
-                  <div style={{ height: smsConfig?.authorizedSignature ? '58px' : '32px' }} />
-                  <div style={{ borderTop: '1px solid var(--subtle-border)', paddingTop: '6px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                    Approved By
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Management / Director
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>

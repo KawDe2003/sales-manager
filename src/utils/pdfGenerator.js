@@ -1882,28 +1882,44 @@ export const generatePurchaseOrderPDF = (poData) => {
 
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.4);
-    // Optional uploaded authorized signature image
+    // Optional uploaded authorized signature image (aligned & centered above BOTH lines)
     if (savedConfig?.authorizedSignature) {
       try {
         const sigStr = String(savedConfig.authorizedSignature);
         const sigFmt = sigStr.includes('image/jpeg') || sigStr.includes('image/jpg') ? 'JPEG' : sigStr.includes('image/webp') ? 'WEBP' : 'PNG';
-        doc.addImage(sigStr, sigFmt, 14, finalSigY - 4, 48, 17, undefined, 'FAST');
+        // Left signature centered over [14, 85] (width 71, sig width 48 -> x = 25.5)
+        doc.addImage(sigStr, sigFmt, 25.5, finalSigY - 4, 48, 17, undefined, 'FAST');
+        // Right signature centered over [pageWidth - 85, pageWidth - 14] (x = pageWidth - 73.5)
+        doc.addImage(sigStr, sigFmt, pageWidth - 73.5, finalSigY - 4, 48, 17, undefined, 'FAST');
       } catch (sigErr) {
         console.warn('[PO PDF Signature Warning]', sigErr?.message);
       }
     }
     // Left signature
+    const leftCenter = 49.5;
     doc.line(14, finalSigY + 15, 85, finalSigY + 15);
-    doc.setFontSize(8);
+    doc.setFontSize(8.2);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 41, 59);
+    doc.text('Kawshalya De Silva', leftCenter, finalSigY + 20, { align: 'center' });
+    doc.setFontSize(7.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(100, 116, 139);
-    doc.text('Authorized Signature', 14, finalSigY + 20);
-    doc.text('Procurement Officer / Manager', 14, finalSigY + 24);
+    doc.text('Authorized Signature', leftCenter, finalSigY + 24, { align: 'center' });
+    doc.text('Procurement Officer / Manager', leftCenter, finalSigY + 27.5, { align: 'center' });
 
     // Right signature
+    const rightCenter = pageWidth - 49.5;
     doc.line(pageWidth - 85, finalSigY + 15, pageWidth - 14, finalSigY + 15);
-    doc.text('Approved By', pageWidth - 85, finalSigY + 20);
-    doc.text('Management / Director', pageWidth - 85, finalSigY + 24);
+    doc.setFontSize(8.2);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 41, 59);
+    doc.text('Kawshalya De Silva', rightCenter, finalSigY + 20, { align: 'center' });
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Approved By', rightCenter, finalSigY + 24, { align: 'center' });
+    doc.text('Management / Director', rightCenter, finalSigY + 27.5, { align: 'center' });
 
     // ── Footer ───────────────────────────────────────────────────────────────
     doc.setFontSize(7.5);
