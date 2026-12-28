@@ -76,9 +76,11 @@ export default async function handler(request, response) {
   if (effectiveApiKey) headers['api_key'] = effectiveApiKey;
   if (request.headers['content-type']) headers['content-type'] = request.headers['content-type'];
 
-  // 4. Execute Upstream Request with 10-Second Abort Timeout
+  // 4. Execute Upstream Request with Abort Timeout (longer for hardware commands)
+  const isCommandEndpoint = subpath.includes('terminal_cmd_client');
+  const upstreamTimeoutMs = isCommandEndpoint ? 28000 : 10000;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10000); // 10-second timeout
+  const timeoutId = setTimeout(() => controller.abort(), upstreamTimeoutMs);
 
   try {
     const fetchOptions = {
@@ -103,7 +105,7 @@ export default async function handler(request, response) {
         ok: false,
         code: 'GATEWAY_TIMEOUT',
         error: 'eTechno Gateway Communication Timed Out',
-        message: 'The physical biometric gateway at 83.147.38.130:666 did not respond within 10 seconds.'
+        message: `The physical biometric gateway at 83.147.38.130:666 did not respond within ${upstreamTimeoutMs / 1000} seconds.`
       });
     }
 

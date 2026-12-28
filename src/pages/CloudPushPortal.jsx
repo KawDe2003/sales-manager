@@ -9,7 +9,7 @@ import {
   Radio, Power, RotateCcw, Trash2, DownloadCloud, UploadCloud,
   HardDrive, Terminal, Plus, Play, Pause, AlertTriangle, Check,
   LogIn, LogOut, ArrowUpDown, X, Building2, Edit3, SlidersHorizontal, ChevronRight,
-  Shield, CheckCircle, Sliders, ChevronDown, ChevronUp, Lock, Edit2, Zap
+  Shield, ShieldAlert, CheckCircle, Sliders, ChevronDown, ChevronUp, Lock, Edit2, Zap
 } from 'lucide-react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, 
@@ -1016,7 +1016,8 @@ export default function CloudPushPortal() {
         accNo,
         serialNo: target,
         apiKey,
-        command: commandName
+        command: commandName,
+        timeoutMs: commandName === 'Reboot_Terminal' ? 30000 : 25000
       });
 
       const logEntry = {

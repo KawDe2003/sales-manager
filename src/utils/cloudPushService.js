@@ -358,8 +358,9 @@ export async function sendTerminalCommand({
   command = 'ReSync_Active',
   pin = '',
   name = '',
-  timeoutMs = 15000
+  timeoutMs = 25000
 }) {
+  const effectiveTimeout = command === 'Reboot_Terminal' ? Math.max(timeoutMs, 30000) : timeoutMs;
   const authHeader = createBasicAuthHeader(apiKey, accNo);
   const headers = {
     'Accept': 'application/json, text/plain, */*',
@@ -369,7 +370,7 @@ export async function sendTerminalCommand({
   if (apiKey) headers['api_key'] = apiKey;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
 
   let effectiveBase = baseUrl || '/api/etechno';
   if (typeof window !== 'undefined' && effectiveBase.includes('83.147.38.130')) {
@@ -409,7 +410,10 @@ export async function sendTerminalCommand({
       } catch (err2) {}
     }
     if (err1.name === 'AbortError') {
-      throw new Error(`Command "${command}" timed out after ${timeoutMs / 1000}s.`);
+      if (command === 'Reboot_Terminal') {
+        throw new Error(`Reboot command was dispatched to ${serialNo}, but the terminal did not reply within ${effectiveTimeout / 1000}s. It may already be restarting or temporarily offline.`);
+      }
+      throw new Error(`Command "${command}" timed out after ${effectiveTimeout / 1000}s. The terminal (${serialNo}) may be offline or busy.`);
     }
     throw err1;
   } finally {
