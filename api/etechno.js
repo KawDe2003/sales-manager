@@ -77,7 +77,7 @@ export default async function handler(request, response) {
   if (request.headers['content-type']) headers['content-type'] = request.headers['content-type'];
 
   // 4. Execute Upstream Request with Abort Timeout (longer for hardware commands)
-  const isCommandEndpoint = subpath.includes('terminal_cmd_client');
+  const isCommandEndpoint = subpath.includes('client_cmd') || subpath.includes('terminal_cmd_client');
   const upstreamTimeoutMs = isCommandEndpoint ? 28000 : 10000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), upstreamTimeoutMs);

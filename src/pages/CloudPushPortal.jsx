@@ -3151,7 +3151,7 @@ export default function CloudPushPortal() {
                     Hardware Push Command Dispatcher
                   </span>
                   <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                    POST /v2/terminal_cmd_client/
+                    POST /v2/client_cmd/
                   </span>
                 </div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>

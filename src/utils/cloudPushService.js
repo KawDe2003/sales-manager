@@ -1,7 +1,7 @@
 /**
  * Cloud Push Service API Client & Monthwise Active Member Analytics
- * Integrates with eTechno Push API (http://83.147.38.130:666 / /api/etechno)
- * Postman Reference: https://documenter.getpostman.com/view/14215737/Uyxbpowh
+ * Integrates with eTechno Push API 2026 (http://83.147.38.130:666 / /api/etechno)
+ * Postman Reference: https://documenter.getpostman.com/view/14215737/2sBXc7K3sC
  */
 
 // Helper to encode Basic Auth in browser environment
@@ -248,7 +248,7 @@ export async function getTerminalStatus({ baseUrl = '/api/etechno', accNo, seria
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${baseUrl.replace(/\/$/, '')}/v2/terminal_status/?terminal_serial=${encodeURIComponent(serialNo || '')}`;
+  const url = `${baseUrl.replace(/\/$/, '')}/v2/terminal/get_status/?terminal_sn=${encodeURIComponent(serialNo || '')}`;
 
   try {
     const res = await fetch(url, { method: 'GET', headers, signal: controller.signal });
@@ -291,7 +291,7 @@ export async function getTerminalUsers({ baseUrl = '/api/etechno', accNo, serial
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${baseUrl.replace(/\/$/, '')}/v2/terminal_user/?terminal_serial=${encodeURIComponent(serialNo || '')}&push_acc=${encodeURIComponent(accNo || '1')}`;
+  const url = `${baseUrl.replace(/\/$/, '')}/v2/access_control/get_user_terminal/?terminal_sn=${encodeURIComponent(serialNo || '')}`;
 
   try {
     const res = await fetch(url, { method: 'GET', headers, signal: controller.signal });
@@ -325,7 +325,7 @@ export async function getTransactionsChunk({ baseUrl = '/api/etechno', accNo, se
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = `${baseUrl.replace(/\/$/, '')}/v2/transaction_date/?push_acc=${encodeURIComponent(accNo || '1')}&terminal_serial=${encodeURIComponent(serialNo || '')}&pin=&from_date=${encodeURIComponent(fromDate)}&to_Date=${encodeURIComponent(toDate)}`;
+  const url = `${baseUrl.replace(/\/$/, '')}/v2/transaction/by_date/?terminal_sn=${encodeURIComponent(serialNo || '')}&pin=&from_date=${encodeURIComponent(fromDate)}&to_Date=${encodeURIComponent(toDate)}`;
 
   try {
     const res = await fetch(url, { method: 'GET', headers, signal: controller.signal });
@@ -347,7 +347,7 @@ export async function getTransactionsChunk({ baseUrl = '/api/etechno', accNo, se
 
 /**
  * Dispatch hardware remote commands to biometric terminals via eTechno Push Gateway
- * Endpoint: POST {{baseURL}}/v2/terminal_cmd_client/
+ * Endpoint: POST {{baseURL}}/v2/client_cmd/ (eTechno Push API 2026)
  * Commands: Reboot_Terminal, ReSync_All, ReSync_Active, ReSync_InActive, Clear_Att_Data, Clear_Data, TRN_DOWN_07, TRN_DOWN_14, TRN_DOWN_30, USER_UPLOAD
  */
 export async function sendTerminalCommand({
@@ -386,7 +386,7 @@ export async function sendTerminalCommand({
   if (name) payload.Name = String(name);
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const primaryUrl = `${cleanBase}/v2/terminal_cmd_client/`;
+  const primaryUrl = `${cleanBase}/v2/client_cmd/`;
 
   try {
     const res = await fetch(primaryUrl, {
@@ -399,7 +399,7 @@ export async function sendTerminalCommand({
   } catch (err1) {
     if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
       try {
-        const fallbackUrl = `/api/etechno?subpath=v2/terminal_cmd_client/`;
+        const fallbackUrl = `/api/etechno?subpath=v2/client_cmd/`;
         const res2 = await fetch(fallbackUrl, {
           method: 'POST',
           headers,
@@ -423,7 +423,7 @@ export async function sendTerminalCommand({
 
 /**
  * Fetch real-time attendance punch transactions logged in the last N minutes
- * Endpoint: GET {{baseURL}}/v2/transaction_real/?push_acc=...&last_minute=...
+ * Endpoint: GET {{baseURL}}/v2/transaction/real_time/?last_minute=...
  */
 export async function getRealtimeTransactions({
   baseUrl = '/api/etechno',
@@ -449,23 +449,27 @@ export async function getRealtimeTransactions({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const query = `push_acc=${encodeURIComponent(accNo)}&last_minute=${encodeURIComponent(lastMinute)}`;
-  const primaryUrl = `${cleanBase}/v2/transaction_real/?${query}`;
+  const query = `last_minute=${encodeURIComponent(lastMinute)}`;
+  const primaryUrl = `${cleanBase}/v2/transaction/real_time/?${query}`;
 
   try {
     const res = await fetch(primaryUrl, { method: 'GET', headers, signal: controller.signal });
     const parsed = await safeParseApiResponse(res, 'Real-time Attendance');
     if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed?.Data?.Transaction)) return parsed.Data.Transaction;
+    if (Array.isArray(parsed?.Data)) return parsed.Data;
     if (Array.isArray(parsed?.data)) return parsed.data;
     if (Array.isArray(parsed?.transactions)) return parsed.transactions;
     return [];
   } catch (err1) {
     if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
       try {
-        const fallbackUrl = `/api/etechno?subpath=v2/transaction_real/&${query}`;
+        const fallbackUrl = `/api/etechno?subpath=v2/transaction/real_time/&${query}`;
         const res2 = await fetch(fallbackUrl, { method: 'GET', headers, signal: controller.signal });
         const parsed2 = await safeParseApiResponse(res2, 'Real-time Attendance (Query Proxy)');
         if (Array.isArray(parsed2)) return parsed2;
+        if (Array.isArray(parsed2?.Data?.Transaction)) return parsed2.Data.Transaction;
+        if (Array.isArray(parsed2?.Data)) return parsed2.Data;
         if (Array.isArray(parsed2?.data)) return parsed2.data;
         if (Array.isArray(parsed2?.transactions)) return parsed2.transactions;
         return [];
@@ -481,7 +485,7 @@ export async function getRealtimeTransactions({
 
 /**
  * Fetch all Terminals registered under the Push Account
- * Endpoint: GET {{baseURL}}/v2/terminal/?filter=push_acc&value=...
+ * Endpoint: GET {{baseURL}}/v2/terminal/get_terminal/?terminal_sn=...
  */
 export async function getTerminalsByAccount({
   baseUrl = '/api/etechno',
@@ -506,23 +510,27 @@ export async function getTerminalsByAccount({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const query = `filter=push_acc&value=${encodeURIComponent(accNo)}`;
-  const primaryUrl = `${cleanBase}/v2/terminal/?${query}`;
+  const query = `terminal_sn=`;
+  const primaryUrl = `${cleanBase}/v2/terminal/get_terminal/?${query}`;
 
   try {
     const res = await fetch(primaryUrl, { method: 'GET', headers, signal: controller.signal });
     const parsed = await safeParseApiResponse(res, 'Terminal Fleet');
     if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed?.Data?.Terminal)) return parsed.Data.Terminal;
+    if (Array.isArray(parsed?.Data)) return parsed.Data;
     if (Array.isArray(parsed?.data)) return parsed.data;
     if (Array.isArray(parsed?.terminal_list)) return parsed.terminal_list;
     return [];
   } catch (err1) {
     if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
       try {
-        const fallbackUrl = `/api/etechno?subpath=v2/terminal/&${query}`;
+        const fallbackUrl = `/api/etechno?subpath=v2/terminal/get_terminal/&${query}`;
         const res2 = await fetch(fallbackUrl, { method: 'GET', headers, signal: controller.signal });
         const parsed2 = await safeParseApiResponse(res2, 'Terminal Fleet (Query Proxy)');
         if (Array.isArray(parsed2)) return parsed2;
+        if (Array.isArray(parsed2?.Data?.Terminal)) return parsed2.Data.Terminal;
+        if (Array.isArray(parsed2?.Data)) return parsed2.Data;
         if (Array.isArray(parsed2?.data)) return parsed2.data;
         if (Array.isArray(parsed2?.terminal_list)) return parsed2.terminal_list;
         return [];
@@ -537,8 +545,8 @@ export async function getTerminalsByAccount({
 
 /**
  * Register / Bind a new Hardware Terminal Serial Number to the Push Account
- * Endpoint: PUT {{baseURL}}/v2/terminal/
- * Body: { "terminal_serial": "..." }
+ * Endpoint: POST {{baseURL}}/v2/terminal/set_terminal/terminal/
+ * Body: { "terminal_sn": "..." }
  */
 export async function addTerminalToAccount({
   baseUrl = '/api/etechno',
@@ -564,11 +572,11 @@ export async function addTerminalToAccount({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const payload = { terminal_serial: serialNo };
+  const payload = { terminal_sn: serialNo };
 
   try {
-    const res = await fetch(`${cleanBase}/v2/terminal/`, {
-      method: 'PUT',
+    const res = await fetch(`${cleanBase}/v2/terminal/set_terminal/terminal/`, {
+      method: 'POST',
       headers,
       body: JSON.stringify(payload),
       signal: controller.signal
@@ -577,8 +585,8 @@ export async function addTerminalToAccount({
   } catch (err1) {
     if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
       try {
-        const res2 = await fetch(`/api/etechno?subpath=v2/terminal/`, {
-          method: 'PUT',
+        const res2 = await fetch(`/api/etechno?subpath=v2/terminal/set_terminal/terminal/`, {
+          method: 'POST',
           headers,
           body: JSON.stringify(payload),
           signal: controller.signal
@@ -620,10 +628,10 @@ export async function getUserByPin({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const query = `push_acc=${encodeURIComponent(accNo)}&filter=pin&value=${encodeURIComponent(pin)}`;
+  const query = `pin=${encodeURIComponent(pin)}`;
 
   try {
-    const res = await fetch(`${cleanBase}/v2/user/?${query}`, { method: 'GET', headers, signal: controller.signal });
+    const res = await fetch(`${cleanBase}/v2/user/get_user/?${query}`, { method: 'GET', headers, signal: controller.signal });
     return await safeParseApiResponse(res, 'User by PIN');
   } catch (err) {
     return null;
@@ -660,10 +668,10 @@ export async function getTemplateInfo({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const query = `push_acc=${encodeURIComponent(accNo)}&sub=Info&pin=${encodeURIComponent(pin)}`;
+  const query = `pin=${encodeURIComponent(pin)}`;
 
   try {
-    const res = await fetch(`${cleanBase}/v2/template/?${query}`, { method: 'GET', headers, signal: controller.signal });
+    const res = await fetch(`${cleanBase}/v2/template/Info/?${query}`, { method: 'GET', headers, signal: controller.signal });
     return await safeParseApiResponse(res, 'Template Info');
   } catch (err) {
     return null;
@@ -707,10 +715,8 @@ export async function getActiveUserInvoiceData({
   }
 
   const cleanBase = effectiveBase.replace(/\/$/, '');
-  const queryParams = `push_acc=${encodeURIComponent(accNo || '')}${serialNo ? `&terminal_serial=${encodeURIComponent(serialNo)}` : ''}`;
-  
-  // Strategy 1: Standard URL path rewrite (e.g. /api/etechno/v2/user/get_active_user/?...)
-  const primaryUrl = `${cleanBase}/v2/user/get_active_user/?${queryParams}`;
+  // eTechno Push API 2026: Account is resolved from Basic Auth credentials
+  const primaryUrl = `${cleanBase}/v2/user/get_active_user/`;
 
   try {
     const res = await fetch(primaryUrl, { method: 'GET', headers, signal: controller.signal });
@@ -720,7 +726,7 @@ export async function getActiveUserInvoiceData({
     // Strategy 2: If primary returned HTML or failed (e.g. Vercel function mapping or Vite proxy), retry with query subpath
     if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
       try {
-        const fallbackUrl = `/api/etechno?subpath=v2/user/get_active_user/&${queryParams}`;
+        const fallbackUrl = `/api/etechno?subpath=v2/user/get_active_user/`;
         const res2 = await fetch(fallbackUrl, { method: 'GET', headers, signal: controller.signal });
         const parsed2 = await safeParseApiResponse(res2, 'Active Users For Invoice (Query Proxy)');
         return parsed2;
