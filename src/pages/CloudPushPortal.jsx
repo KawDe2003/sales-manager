@@ -27,6 +27,7 @@ import {
   addTerminalToAccount,
   getTerminalUsers,
   getUserByPin,
+  getAllPushUsers,
   getTemplateInfo,
   getTerminalInfo,
   getTemplateImageList,
@@ -3547,6 +3548,8 @@ export default function CloudPushPortal() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '8px' }}>
               {[
+                { label: 'Get Users List', run: () => getAllPushUsers({ baseUrl, accNo, apiKey, pin: apiToolPin }) },
+                { label: 'Terminal Users', run: () => getTerminalUsers({ baseUrl, accNo, serialNo: commandTargetSerial || serialNo, apiKey }) },
                 { label: 'Terminal Info', run: () => getTerminalInfo({ baseUrl, accNo, serialNo: commandTargetSerial || serialNo, apiKey }) },
                 { label: 'Template Image List', run: () => getTemplateImageList({ baseUrl, accNo, apiKey }) },
                 { label: 'Get BioPhoto (PIN)', run: () => getTemplateImage({ baseUrl, accNo, apiKey, pin: apiToolPin }) },
@@ -3580,9 +3583,58 @@ export default function CloudPushPortal() {
                     Clear
                   </button>
                 </div>
-                <pre style={{ margin: 0, padding: '10px 12px', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)' }}>
-                  {typeof apiToolResult.data === 'string' ? apiToolResult.data : JSON.stringify(apiToolResult.data, null, 2)}
-                </pre>
+                {(() => {
+                  const rows = Array.isArray(apiToolResult.data)
+                    ? apiToolResult.data
+                    : (apiToolResult.data?.Data?.User_Terminal || apiToolResult.data?.Data?.Push_User || null);
+                  if (apiToolResult.ok && Array.isArray(rows) && (apiToolResult.label === 'Get Users List' || apiToolResult.label === 'Terminal Users')) {
+                    if (rows.length === 0) {
+                      return <div style={{ padding: '16px', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>No users found.</div>;
+                    }
+                    return (
+                      <div style={{ overflowX: 'auto', maxHeight: '300px', overflowY: 'auto' }}>
+                        <table className="data-table" style={{ width: '100%', fontSize: '0.8rem' }}>
+                          <thead>
+                            <tr>
+                              <th>PIN</th>
+                              <th>NAME</th>
+                              <th>PF</th>
+                              <th>{apiToolResult.label === 'Terminal Users' ? 'TERMINAL' : 'MOBILE'}</th>
+                              <th>STATUS</th>
+                              <th>UPDATED</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((u, idx) => {
+                              const active = u.Status ?? u.Terminal_True ?? true;
+                              return (
+                                <tr key={`${u.Pin ?? idx}-${u.Terminal_SN || ''}`}>
+                                  <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{u.Pin ?? '-'}</td>
+                                  <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{u.NameShort || u.Name || '-'}</td>
+                                  <td style={{ fontFamily: 'var(--font-mono)' }}>{u.PF || '-'}</td>
+                                  <td>{apiToolResult.label === 'Terminal Users' ? (u.Terminal_Alias || u.Terminal_SN || '-') : (u.Mobile || '-')}</td>
+                                  <td>
+                                    <span className={`status-badge ${active ? 'status-paid' : 'status-declined'}`}>
+                                      {active ? 'Active' : 'Inactive'}
+                                    </span>
+                                  </td>
+                                  <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                    {u.Update_Time ? String(u.Update_Time).replace('T', ' ').slice(0, 19) : '-'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  }
+                  return (
+                    <pre style={{ margin: 0, padding: '10px 12px', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)' }}>
+                      {typeof apiToolResult.data === 'string' ? apiToolResult.data : JSON.stringify(apiToolResult.data, null, 2)}
+                    </pre>
+                  );
+                })()}
               </div>
             )}
           </div>

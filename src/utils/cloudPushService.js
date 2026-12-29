@@ -1334,6 +1334,17 @@ export const setTerminalParameters = ({ baseUrl, accNo, apiKey, params = {}, tim
   });
 
 // ── User ────────────────────────────────────────────────────────────────────
+/** GET /v2/user/get_user/?pin= (empty pin returns ALL users for the account) */
+export const getAllPushUsers = async ({ baseUrl, accNo, apiKey, pin = '', timeoutMs = 15000 }) => {
+  const res = await etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/user/get_user/?pin=${encodeURIComponent(pin)}`,
+    context: 'Get Users List'
+  });
+  const list = res?.Data?.Push_User || res?.data?.Push_User || res?.Data || (Array.isArray(res) ? res : []);
+  return Array.isArray(list) ? list : [];
+};
+
 /** POST /v2/user/set_user — Add or update users ({ user_data: [...] }) */
 export const upsertPushUsers = ({ baseUrl, accNo, apiKey, userList = [], timeoutMs = 15000 }) =>
   etechnoRequest({
