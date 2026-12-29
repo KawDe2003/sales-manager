@@ -1254,3 +1254,202 @@ export function generateSimulatedMonthwiseData({
     enrolledUsers: []
   };
 }
+
+// ============================================================================
+// eTechno Push API 2026 — Full Endpoint Coverage Helper & Functions
+// Reference: https://documenter.getpostman.com/view/14215737/2sBXc7K3sC
+// ============================================================================
+
+async function etechnoRequest({
+  baseUrl = '/api/etechno',
+  accNo = '',
+  apiKey = '',
+  username = '',
+  password = '',
+  method = 'GET',
+  subpath = '',
+  body = null,
+  timeoutMs = 15000,
+  context = 'eTechno API'
+}) {
+  const authHeader = createBasicAuthHeader(apiKey, username || accNo, password);
+  const headers = {
+    'Accept': 'application/json, text/plain, */*',
+    'Content-Type': 'application/json'
+  };
+  if (authHeader) headers['Authorization'] = authHeader;
+  if (apiKey) headers['api_key'] = apiKey;
+
+  let effectiveBase = baseUrl || '/api/etechno';
+  if (typeof window !== 'undefined' && effectiveBase.includes('83.147.38.130')) {
+    effectiveBase = '/api/etechno';
+  }
+  const cleanBase = effectiveBase.replace(/\/$/, '');
+  const cleanSub = subpath.startsWith('/') ? subpath : `/${subpath}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const fetchOpts = { method, headers, signal: controller.signal };
+  if (method !== 'GET' && method !== 'HEAD' && body != null) {
+    fetchOpts.body = typeof body === 'string' ? body : JSON.stringify(body);
+  }
+
+  try {
+    const res = await fetch(`${cleanBase}${cleanSub}`, fetchOpts);
+    return await safeParseApiResponse(res, context);
+  } catch (err1) {
+    if (cleanBase.includes('/api/etechno') && !controller.signal.aborted) {
+      try {
+        const [pathPart, queryPart] = cleanSub.replace(/^\//, '').split('?');
+        const fallbackUrl = `/api/etechno?subpath=${encodeURIComponent(pathPart)}${queryPart ? `&${queryPart}` : ''}`;
+        const res2 = await fetch(fallbackUrl, fetchOpts);
+        return await safeParseApiResponse(res2, `${context} (Proxy)`);
+      } catch {}
+    }
+    if (err1.name === 'AbortError') {
+      throw new Error(`${context} timed out after ${timeoutMs / 1000}s.`);
+    }
+    throw err1;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── Terminal ────────────────────────────────────────────────────────────────
+/** GET /v2/terminal/get_terminal_info/?terminal_sn= */
+export const getTerminalInfo = ({ baseUrl, accNo, serialNo = '', apiKey, timeoutMs = 10000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/terminal/get_terminal_info/?terminal_sn=${encodeURIComponent(serialNo)}`,
+    context: 'Get Terminal Info'
+  });
+
+/** POST /v2/terminal/set_terminal/terminal/ */
+export const setTerminalParameters = ({ baseUrl, accNo, apiKey, params = {}, timeoutMs = 15000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/terminal/set_terminal/terminal/',
+    body: params,
+    context: 'Set Terminal Parameters'
+  });
+
+// ── User ────────────────────────────────────────────────────────────────────
+/** POST /v2/user/set_user — Add or update users ({ user_data: [...] }) */
+export const upsertPushUsers = ({ baseUrl, accNo, apiKey, userList = [], timeoutMs = 15000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/user/set_user',
+    body: { user_data: Array.isArray(userList) ? userList : [userList] },
+    context: 'Add/Update Push Users'
+  });
+
+// ── Template & BioPhoto ─────────────────────────────────────────────────────
+/** GET /v2/template/image_list */
+export const getTemplateImageList = ({ baseUrl, accNo, apiKey, timeoutMs = 12000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: '/v2/template/image_list',
+    context: 'Template Image List'
+  });
+
+/** GET /v2/template/get_image/?pin= */
+export const getTemplateImage = ({ baseUrl, accNo, apiKey, pin = '', timeoutMs = 12000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/template/get_image/?pin=${encodeURIComponent(pin)}`,
+    context: 'Get Template Image'
+  });
+
+/** POST /v2/template/verify_image */
+export const verifyBioPhoto = ({ baseUrl, accNo, apiKey, rotate = '0', bioTemplate = '', timeoutMs = 20000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/template/verify_image',
+    body: { Rotate: String(rotate), Bio_Template: bioTemplate },
+    context: 'Verify BioPhoto'
+  });
+
+/** POST /v2/template/set_image */
+export const setBioPhoto = ({ baseUrl, accNo, apiKey, pin, pf, nameShort, bioTemplate, pushId = 'PIN', timeoutMs = 20000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/template/set_image',
+    body: {
+      Push_ID: pushId,
+      Pin: Number(pin),
+      PF: String(pf ?? pin),
+      NameShort: String(nameShort || ''),
+      Bio_Template: bioTemplate
+    },
+    context: 'Set BioPhoto'
+  });
+
+/** POST /v2/template/temp_download */
+export const downloadUserTemplate = ({ baseUrl, accNo, apiKey, serialNo = '', pin = '', timeoutMs = 20000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/template/temp_download',
+    body: { Terminal_SN: String(serialNo), Pin: String(pin) },
+    context: 'User Template Download'
+  });
+
+/** POST /v2/template/bio_enroll — Remote Bio Enroll (Type: 9=Face/Bio, etc.) */
+export const remoteBioEnroll = ({ baseUrl, accNo, apiKey, serialNo = '', type = '9', no = '0', pin = '', timeoutMs = 20000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/template/bio_enroll',
+    body: { Terminal_SN: String(serialNo), Type: String(type), No: String(no), Pin: String(pin) },
+    context: 'Remote Bio Enroll'
+  });
+
+// ── Access Control ──────────────────────────────────────────────────────────
+/** GET /v2/access_control/state_rec/?terminal_sn=&pin=&state_rec= */
+export const getAccessLogByStateRec = ({ baseUrl, accNo, apiKey, serialNo = '', pin = '', stateRec = 0, timeoutMs = 15000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/access_control/state_rec/?terminal_sn=${encodeURIComponent(serialNo)}&pin=${encodeURIComponent(pin)}&state_rec=${encodeURIComponent(stateRec)}`,
+    context: 'Access Log by State_Rec'
+  });
+
+/** GET /v2/access_control/get_user_pin/?pin= */
+export const getUserAccessByPin = ({ baseUrl, accNo, apiKey, pin = '', timeoutMs = 10000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/access_control/get_user_pin/?pin=${encodeURIComponent(pin)}`,
+    context: 'User Access by PIN'
+  });
+
+/** POST /v2/access_control/set_user_access */
+export const setUserTerminalAccess = ({ baseUrl, accNo, apiKey, serialNo = '', userData = [], timeoutMs = 20000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/access_control/set_user_access',
+    body: { terminal_sn: String(serialNo), user_data: Array.isArray(userData) ? userData : [userData] },
+    context: 'Update User Terminal Access'
+  });
+
+/** GET /v2/access_control/get_time_zone/?timezone_id= */
+export const getTimeZones = ({ baseUrl, accNo, apiKey, timezoneId = '', timeoutMs = 10000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/access_control/get_time_zone/?timezone_id=${encodeURIComponent(timezoneId)}`,
+    context: 'Get Time Zones'
+  });
+
+/** POST /v2/access_control/set_time_zone */
+export const setTimeZone = ({ baseUrl, accNo, apiKey, payload = {}, timeoutMs = 15000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, method: 'POST', timeoutMs,
+    subpath: '/v2/access_control/set_time_zone',
+    body: payload,
+    context: 'Update Time Zone'
+  });
+
+// ── Transactions ────────────────────────────────────────────────────────────
+/** GET /v2/transaction/push_rec/?terminal_sn=&pin=&push_rec= */
+export const getTransactionsByPushRec = ({ baseUrl, accNo, apiKey, serialNo = '', pin = '', pushRec = 0, timeoutMs = 15000 }) =>
+  etechnoRequest({
+    baseUrl, accNo, apiKey, timeoutMs,
+    subpath: `/v2/transaction/push_rec/?terminal_sn=${encodeURIComponent(serialNo)}&pin=${encodeURIComponent(pin)}&push_rec=${encodeURIComponent(pushRec)}`,
+    context: 'Transactions by Push_Rec'
+  });

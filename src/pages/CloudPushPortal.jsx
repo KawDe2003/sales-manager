@@ -28,6 +28,15 @@ import {
   getTerminalUsers,
   getUserByPin,
   getTemplateInfo,
+  getTerminalInfo,
+  getTemplateImageList,
+  getTemplateImage,
+  downloadUserTemplate,
+  remoteBioEnroll,
+  getAccessLogByStateRec,
+  getUserAccessByPin,
+  getTimeZones,
+  getTransactionsByPushRec,
   clearHistoricalAuditCache
 } from '../utils/cloudPushService';
 import { exportToCSV } from '../utils/export';
@@ -38,6 +47,24 @@ export default function CloudPushPortal() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const [apiToolPin, setApiToolPin] = useState('');
+  const [apiToolRec, setApiToolRec] = useState('0');
+  const [apiToolLoading, setApiToolLoading] = useState('');
+  const [apiToolResult, setApiToolResult] = useState(null);
+
+  const runApi2026Tool = async (label, fn) => {
+    setApiToolLoading(label);
+    try {
+      const data = await fn();
+      setApiToolResult({ label, ok: true, data, time: new Date().toLocaleTimeString() });
+      showNotification?.(`${label} succeeded`, 'success');
+    } catch (err) {
+      setApiToolResult({ label, ok: false, data: err?.message || String(err), time: new Date().toLocaleTimeString() });
+      showNotification?.(`${label} failed: ${err?.message || 'Error'}`, 'error');
+    } finally {
+      setApiToolLoading('');
+    }
+  };
   const { customers = [], invoices = [], setInvoices, addInvoice, showNotification, confirmAction, updateCustomer, addCustomer, deleteCustomer, syncAllToCloud, addLog } = useContext(StoreContext) || {};
 
   // Parse any passed state or URL query parameters (e.g. from invoice fee calculation button)
@@ -3485,6 +3512,79 @@ export default function CloudPushPortal() {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* eTechno Push API 2026 Extended Tools */}
+          <div className="card" style={{ marginTop: '20px', padding: '18px 20px', borderRadius: '16px', border: '1px solid var(--panel-border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  eTechno Push API 2026 — Extended Controls
+                </h4>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Terminal Info, Bio Templates, Remote Enroll, Access Control, Time Zones &amp; Push_Rec Logs
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="PIN (optional)"
+                  value={apiToolPin}
+                  onChange={(e) => setApiToolPin(e.target.value)}
+                  style={{ width: '120px', height: '36px', fontSize: '0.82rem' }}
+                />
+                <input
+                  type="number"
+                  className="form-input"
+                  placeholder="Rec # (0)"
+                  value={apiToolRec}
+                  onChange={(e) => setApiToolRec(e.target.value)}
+                  style={{ width: '110px', height: '36px', fontSize: '0.82rem' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '8px' }}>
+              {[
+                { label: 'Terminal Info', run: () => getTerminalInfo({ baseUrl, accNo, serialNo: commandTargetSerial || serialNo, apiKey }) },
+                { label: 'Template Image List', run: () => getTemplateImageList({ baseUrl, accNo, apiKey }) },
+                { label: 'Get BioPhoto (PIN)', run: () => getTemplateImage({ baseUrl, accNo, apiKey, pin: apiToolPin }) },
+                { label: 'Download Template', run: () => downloadUserTemplate({ baseUrl, accNo, apiKey, serialNo: commandTargetSerial || serialNo, pin: apiToolPin }) },
+                { label: 'Remote Bio Enroll', run: () => remoteBioEnroll({ baseUrl, accNo, apiKey, serialNo: commandTargetSerial || serialNo, pin: apiToolPin, type: '9', no: '0' }) },
+                { label: 'User Access (PIN)', run: () => getUserAccessByPin({ baseUrl, accNo, apiKey, pin: apiToolPin }) },
+                { label: 'Access Log (State_Rec)', run: () => getAccessLogByStateRec({ baseUrl, accNo, apiKey, serialNo: commandTargetSerial || serialNo, pin: apiToolPin, stateRec: apiToolRec || 0 }) },
+                { label: 'Get Time Zones', run: () => getTimeZones({ baseUrl, accNo, apiKey }) },
+                { label: 'Tx Log (Push_Rec)', run: () => getTransactionsByPushRec({ baseUrl, accNo, apiKey, serialNo: commandTargetSerial || serialNo, pin: apiToolPin, pushRec: apiToolRec || 0 }) }
+              ].map((tool) => (
+                <button
+                  key={tool.label}
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={Boolean(apiToolLoading)}
+                  onClick={() => runApi2026Tool(tool.label, tool.run)}
+                  style={{ justifyContent: 'center', fontWeight: 700, minHeight: '38px' }}
+                >
+                  {apiToolLoading === tool.label ? 'Running...' : tool.label}
+                </button>
+              ))}
+            </div>
+
+            {apiToolResult && (
+              <div style={{ marginTop: '14px', borderRadius: '10px', border: `1px solid ${apiToolResult.ok ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)'}`, background: 'var(--bg-secondary)', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--panel-border)', fontSize: '0.78rem' }}>
+                  <span style={{ fontWeight: 700, color: apiToolResult.ok ? 'var(--success)' : 'var(--danger)' }}>
+                    {apiToolResult.label} · {apiToolResult.ok ? 'Success' : 'Error'} ({apiToolResult.time})
+                  </span>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ padding: '2px 8px', minHeight: '24px' }} onClick={() => setApiToolResult(null)}>
+                    Clear
+                  </button>
+                </div>
+                <pre style={{ margin: 0, padding: '10px 12px', fontSize: '0.74rem', fontFamily: 'var(--font-mono)', maxHeight: '240px', overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)' }}>
+                  {typeof apiToolResult.data === 'string' ? apiToolResult.data : JSON.stringify(apiToolResult.data, null, 2)}
+                </pre>
+              </div>
+            )}
           </div>
         </div>
       )}
