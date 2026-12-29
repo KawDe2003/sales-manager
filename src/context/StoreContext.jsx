@@ -2919,14 +2919,8 @@ export default function StoreContextProvider({ children }) {
             specialNotes: inv.special_notes || inv.notes || localMatch?.specialNotes || localMatch?.notes || ''
           };
 
-          if (parsed.status !== 'Paid' && parsed.status !== 'Overdue' && parsed.dueDate) {
-            const due = new Date(parsed.dueDate);
-            due.setHours(0, 0, 0, 0);
-            if (due < todayDate) {
-              parsed.status = 'Overdue';
-              supabase.from('invoices').update({ status: 'Overdue' }).eq('id', parsed.id).then(null, e => console.warn(e));
-            }
-          }
+          // Respect the saved status in Supabase (e.g., Partially Paid, Sent, Draft, Paid).
+          // Past-due highlighting is handled non-destructively in the UI without overwriting DB status.
           return parsed;
         });
 
