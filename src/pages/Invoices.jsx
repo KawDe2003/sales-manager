@@ -821,6 +821,8 @@ const InvoiceCard = ({ invoice, customers, payments = [], updateInvoiceStatus, o
                 confirmAction({
                   title: 'Send Invoice SMS',
                   message: msg,
+                  confirmText: 'Send SMS',
+                  variant: 'primary',
                   onConfirm: () => onSendSms && onSendSms()
                 });
               } else if (window.confirm(msg)) {
