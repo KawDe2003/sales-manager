@@ -1682,12 +1682,12 @@ export default function StoreContextProvider({ children }) {
   };
 
   const generateShareKey = () => {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
     let code = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       code += chars.charAt(Math.floor(Math.random() * chars.length));
     }
-    return `SNX-${code}`;
+    return code;
   };
 
   // Structured Audit Trail Recorder for Production Readiness
@@ -5400,7 +5400,7 @@ export default function StoreContextProvider({ children }) {
     const newPO = {
       ...poData,
       id: poData.id || `po-${Date.now()}`,
-      shareKey: poData.shareKey || `po_${Math.random().toString(36).substring(2, 9)}_${Date.now()}`,
+      shareKey: poData.shareKey || generateShareKey(),
       poNumber: poData.poNumber || getNextSequentialPONumber(purchaseOrders, smsConfig).formattedNumber,
       supplierName: poData.supplierName || matchedSupplier?.name || 'Unknown Supplier',
       supplierPhone: poData.supplierPhone || matchedSupplier?.phone || '',
