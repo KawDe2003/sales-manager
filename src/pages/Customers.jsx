@@ -244,7 +244,7 @@ const Customers = () => {
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="customer-card-actions pt-3 border-t border-panel flex items-center justify-between gap-2" style={{ flexWrap: 'wrap' }}>
+                <div className="customer-card-actions pt-2 flex items-center justify-between gap-2" style={{ flexWrap: 'wrap', borderTop: 'none' }}>
                   <button 
                     type="button"
                     className="btn btn-secondary action-history-btn" 

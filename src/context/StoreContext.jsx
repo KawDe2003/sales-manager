@@ -242,7 +242,7 @@ export const getNextSequentialCustomerCode = (customers = []) => {
     highestNum = (customers || []).length;
   }
   const nextNum = highestNum + 1;
-  return `CUST-${String(nextNum).padStart(3, '0')}`;
+  return `CUST-${nextNum}`;
 };
 
 export const sampleMainQuotes = [];
