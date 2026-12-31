@@ -11,18 +11,57 @@ const SmsPortal = () => {
   const { 
     smsConfig = {}, updateSmsConfig, fetchSmsBalance, showNotification, 
     sendDirectSMS, sendBulkSMSArray, handleTestSms,
-    customers = [], leads = [], invoices = [], activityLogs = [], confirmAction
+    customers = [], leads = [], suppliers = [], invoices = [], activityLogs = [], confirmAction
   } = useContext(StoreContext) || {};
 
   const [activeTab, setActiveTab] = useState('broadcast'); // 'broadcast' | 'direct' | 'templates' | 'history'
   const [balanceLoading, setBalanceLoading] = useState(false);
 
   // --- Bulk Broadcast State ---
-  const [targetAudience, setTargetAudience] = useState('active_gyms'); // 'active_gyms' | 'overdue_debtors' | 'leads' | 'custom'
+  const [targetAudience, setTargetAudience] = useState('active_gyms'); // 'active_gyms' | 'overdue_debtors' | 'leads' | 'suppliers' | 'custom'
   const [customPhoneNumbers, setCustomPhoneNumbers] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [selectedTemplateKey, setSelectedTemplateKey] = useState('');
   const [isSendingBroadcast, setIsSendingBroadcast] = useState(false);
+  const [sendMode, setSendMode] = useState('now'); // 'now' | 'schedule'
+  const [scheduledDateTime, setScheduledDateTime] = useState('');
+  const [scheduledQueue, setScheduledQueue] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('scheduled_sms_queue') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('scheduled_sms_queue', JSON.stringify(scheduledQueue));
+    } catch {}
+  }, [scheduledQueue]);
+
+  // Auto-dispatch due scheduled SMS broadcasts while SMS Portal is open
+  useEffect(() => {
+    const checkDue = () => {
+      const now = Date.now();
+      const dueItems = scheduledQueue.filter(item => item.status === 'Scheduled' && new Date(item.scheduledAt).getTime() <= now);
+      if (dueItems.length === 0) return;
+
+      dueItems.forEach(async (item) => {
+        setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Sending' } : q));
+        try {
+          if (sendBulkSMSArray) {
+            await sendBulkSMSArray(item.phones, item.message);
+          }
+          setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Sent', sentAt: new Date().toISOString() } : q));
+          showNotification?.(`Scheduled SMS broadcast sent to ${item.phones.length} contact(s)!`, 'success');
+        } catch {
+          setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Failed' } : q));
+        }
+      });
+    };
+    const timer = setInterval(checkDue, 30000);
+    return () => clearInterval(timer);
+  }, [scheduledQueue, sendBulkSMSArray, showNotification]);
 
   // --- Direct SMS State ---
   const [directRecipient, setDirectRecipient] = useState('');
@@ -68,6 +107,11 @@ const SmsPortal = () => {
       return leads
         .filter(l => l.phone)
         .map(l => ({ id: l.id, name: l.gymName || l.contactPerson, phone: l.phone, label: l.gymName }));
+    }
+    if (targetAudience === 'suppliers') {
+      return suppliers
+        .filter(s => s.phone)
+        .map(s => ({ id: s.id, name: s.contactPerson || s.name, phone: s.phone, label: s.name }));
     }
     if (targetAudience === 'custom') {
       const raw = customPhoneNumbers
@@ -135,6 +179,34 @@ const SmsPortal = () => {
       return;
     }
 
+    if (sendMode === 'schedule') {
+      if (!scheduledDateTime) {
+        showNotification?.('Please pick a date and time to schedule the SMS.', 'error');
+        return;
+      }
+      const targetTs = new Date(scheduledDateTime).getTime();
+      if (isNaN(targetTs) || targetTs <= Date.now()) {
+        showNotification?.('Scheduled time must be in the future.', 'error');
+        return;
+      }
+      const newEntry = {
+        id: `sched_${Date.now()}`,
+        audience: targetAudience,
+        phones: recipients.map(r => r.phone),
+        recipientCount: recipients.length,
+        message: broadcastMessage.trim(),
+        scheduledAt: new Date(targetTs).toISOString(),
+        status: 'Scheduled',
+        createdAt: new Date().toISOString()
+      };
+      setScheduledQueue(prev => [newEntry, ...prev]);
+      showNotification?.(`SMS broadcast scheduled for ${new Date(targetTs).toLocaleString()} (${recipients.length} recipients).`, 'success');
+      setBroadcastMessage('');
+      setScheduledDateTime('');
+      setSendMode('now');
+      return;
+    }
+
     const executeBroadcast = async () => {
       setIsSendingBroadcast(true);
       const phoneNumbers = recipients.map(r => r.phone);
@@ -155,6 +227,24 @@ const SmsPortal = () => {
     } else if (window.confirm(`Confirm dispatching SMS Broadcast to ${recipients.length} contact(s)?`)) {
       executeBroadcast();
     }
+  };
+
+  const handleDispatchScheduledNow = async (item) => {
+    setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Sending' } : q));
+    try {
+      if (sendBulkSMSArray) {
+        await sendBulkSMSArray(item.phones, item.message);
+      }
+      setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Sent', sentAt: new Date().toISOString() } : q));
+      showNotification?.(`Scheduled broadcast sent to ${item.phones.length} contact(s)!`, 'success');
+    } catch {
+      setScheduledQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'Failed' } : q));
+    }
+  };
+
+  const handleRemoveScheduled = (id) => {
+    setScheduledQueue(prev => prev.filter(q => q.id !== id));
+    showNotification?.('Scheduled SMS removed.', 'info');
   };
 
   const handleSendSingleDirect = async (e) => {
@@ -345,7 +435,7 @@ const SmsPortal = () => {
                 <h3 className="h3" style={{ margin: 0, fontSize: '1.1rem' }}>1. Select Target Audience</h3>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
                 <button
                   type="button"
                   onClick={() => setTargetAudience('active_gyms')}
@@ -386,6 +476,20 @@ const SmsPortal = () => {
                 >
                   <div style={{ fontWeight: 800, fontSize: '0.86rem', color: targetAudience === 'leads' ? 'var(--warning)' : 'var(--text-primary)' }}>Leads & Prospects</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{leads.filter(l => l.phone).length} Prospects</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTargetAudience('suppliers')}
+                  style={{
+                    padding: '12px 14px', borderRadius: '12px', textAlign: 'left',
+                    background: targetAudience === 'suppliers' ? 'rgba(16, 185, 129, 0.15)' : 'var(--subtle-bg)',
+                    border: `1px solid ${targetAudience === 'suppliers' ? 'var(--success)' : 'var(--subtle-border)'}`,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ fontWeight: 800, fontSize: '0.86rem', color: targetAudience === 'suppliers' ? 'var(--success)' : 'var(--text-primary)' }}>Suppliers</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{suppliers.filter(s => s.phone).length} Vendors</div>
                 </button>
 
                 <button
@@ -490,7 +594,50 @@ const SmsPortal = () => {
                 <div>Estimated Total SMS: <strong>{recipients.length * smsSegments} credits</strong></div>
               </div>
 
-              <div className="flex justify-end gap-3">
+              {/* Dispatch Mode: Send Now or Schedule */}
+              <div style={{
+                padding: '12px 14px', marginBottom: '14px', borderRadius: '12px',
+                background: 'var(--subtle-bg)', border: '1px solid var(--subtle-border)',
+                display: 'flex', flexDirection: 'column', gap: '10px'
+              }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Clock size={15} color="var(--accent-primary)" /> Delivery Schedule
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${sendMode === 'now' ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setSendMode('now')}
+                    >
+                      Send Now
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${sendMode === 'schedule' ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setSendMode('schedule')}
+                    >
+                      Schedule Later
+                    </button>
+                  </div>
+                </div>
+                {sendMode === 'schedule' && (
+                  <div>
+                    <input
+                      type="datetime-local"
+                      className="form-input"
+                      value={scheduledDateTime}
+                      onChange={e => setScheduledDateTime(e.target.value)}
+                      style={{ width: '100%', height: '40px', fontSize: '0.9rem' }}
+                    />
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      Dispatches automatically while this SMS Portal is open, or trigger anytime with <strong>Send Now</strong> below.
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-3 flex-wrap">
                 <button 
                   type="button" 
                   className="btn btn-secondary" 
@@ -506,10 +653,61 @@ const SmsPortal = () => {
                   disabled={isSendingBroadcast || recipients.length === 0}
                   style={{ padding: '10px 24px', fontSize: '0.9rem', gap: '8px' }}
                 >
-                  <Send size={16} /> {isSendingBroadcast ? "Dispatching..." : `Send to ${recipients.length} Contacts`}
+                  {sendMode === 'schedule' ? <Clock size={16} /> : <Send size={16} />}
+                  {isSendingBroadcast
+                    ? 'Dispatching...'
+                    : sendMode === 'schedule'
+                      ? `Schedule for ${recipients.length} Contacts`
+                      : `Send to ${recipients.length} Contacts`}
                 </button>
               </div>
             </div>
+
+            {/* SCHEDULED SMS QUEUE */}
+            {scheduledQueue.length > 0 && (
+              <div className="glass-panel" style={{ padding: '20px' }}>
+                <div className="flex items-center justify-between mb-3" style={{ paddingBottom: '10px', borderBottom: '1px solid var(--panel-border)' }}>
+                  <div className="flex items-center gap-2">
+                    <Clock size={17} color="var(--accent-primary)" />
+                    <h3 className="h3" style={{ margin: 0, fontSize: '1rem' }}>Scheduled SMS Queue ({scheduledQueue.length})</h3>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {scheduledQueue.map(item => (
+                    <div key={item.id} style={{
+                      padding: '12px 14px', borderRadius: '10px',
+                      background: 'var(--subtle-bg)', border: '1px solid var(--subtle-border)',
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      gap: '12px', flexWrap: 'wrap'
+                    }}>
+                      <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                          <span className={`badge ${item.status === 'Sent' ? 'badge-success' : item.status === 'Failed' ? 'badge-danger' : 'badge-primary'}`} style={{ fontSize: '0.68rem' }}>
+                            {item.status}
+                          </span>
+                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                            {item.recipientCount} recipient(s) · {new Date(item.scheduledAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {item.message}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                        {item.status === 'Scheduled' && (
+                          <button type="button" className="btn btn-primary btn-sm" onClick={() => handleDispatchScheduledNow(item)}>
+                            <Send size={13} /> Send Now
+                          </button>
+                        )}
+                        <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => handleRemoveScheduled(item.id)}>
+                          <X size={13} /> Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Live Mobile Display Preview */}
@@ -585,6 +783,10 @@ const SmsPortal = () => {
                   ...leads.filter(l => l.phone).map(l => ({
                     value: l.phone,
                     label: `[Lead] ${l.gymName} - ${l.phone}`
+                  })),
+                  ...suppliers.filter(s => s.phone).map(s => ({
+                    value: s.phone,
+                    label: `[Supplier] ${s.name}${s.contactPerson ? ` (${s.contactPerson})` : ''} - ${s.phone}`
                   }))
                 ]}
                 style={{ height: '42px', width: '100%' }}
