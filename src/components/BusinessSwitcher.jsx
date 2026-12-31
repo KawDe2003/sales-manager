@@ -25,16 +25,6 @@ export default function BusinessSwitcher() {
     >
       <Building2 size={13} style={{ color: '#818cf8' }} />
       <span>Seynex Enterprises</span>
-      <span style={{
-        fontSize: '0.62rem',
-        fontWeight: 700,
-        padding: '1px 5px',
-        borderRadius: '4px',
-        background: 'rgba(79, 70, 229, 0.25)',
-        color: '#c7d2fe'
-      }}>
-        Primary
-      </span>
     </div>
   );
 }

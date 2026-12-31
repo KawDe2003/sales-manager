@@ -514,7 +514,7 @@ const Settings = () => {
                 <thead>
                   <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
                     <th style={{ padding: '12px 16px', opacity: 0.7, minWidth: '220px' }}>Team Member Details</th>
-                    <th style={{ padding: '12px 14px', opacity: 0.7, minWidth: '150px' }}>Assigned Workspace</th>
+                    <th style={{ padding: '12px 14px', opacity: 0.7, minWidth: '150px' }}>Organization</th>
                     <th style={{ padding: '12px 14px', opacity: 0.7, minWidth: '130px' }}>Department</th>
                     <th style={{ padding: '12px 14px', opacity: 0.7, minWidth: '230px' }}>System Role</th>
                     <th style={{ padding: '12px 14px', opacity: 0.7, minWidth: '120px' }}>Account Status</th>
@@ -1014,8 +1014,7 @@ END $$;`}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>Seynex Enterprises DB</h4>
-                        <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'var(--subtle-bg)', color: 'var(--text-muted)' }}>biz_main</span>
+                        <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>Seynex Enterprises Database</h4>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Enterprise SaaS, ERP & Cloud Services</div>
                     </div>
@@ -1026,7 +1025,7 @@ END $$;`}
                     color: seynexDbUrl ? 'var(--success)' : 'var(--text-muted)',
                     border: seynexDbUrl ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid var(--panel-border)'
                   }}>
-                    {getBusinessDbConfig?.('biz_main')?.isDedicated ? 'Dedicated Database' : 'Shared Cloud Project'}
+                    {getBusinessDbConfig?.('biz_main')?.isDedicated ? 'Dedicated Database' : 'Connected'}
                   </span>
                 </div>
 
@@ -1201,7 +1200,7 @@ END $$;`}
                 <div className="flex items-center gap-2">
                   <FileText size={16} color="var(--accent-primary)" />
                   <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                    Enterprise Database Schema & Partitioning Migration SQL
+                    Database Schema &amp; Setup SQL
                   </span>
                 </div>
                 <button
@@ -1314,20 +1313,10 @@ END $$;`;
                 lineHeight: 1.5,
                 maxHeight: '260px'
               }}>
-{`-- Run this once in your Supabase SQL Editor:
-ALTER TABLE IF EXISTS customers ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS quotations ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS invoices ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS inventory ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS leads ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS expenses ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS payments ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS fixed_assets ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS tasks ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-ALTER TABLE IF EXISTS activity_logs ADD COLUMN IF NOT EXISTS business_id VARCHAR(50) DEFAULT 'biz_main';
-CREATE TABLE IF NOT EXISTS suppliers (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), business_id VARCHAR(50) DEFAULT 'biz_main', ...);
-CREATE TABLE IF NOT EXISTS purchase_orders (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), business_id VARCHAR(50) DEFAULT 'biz_main', ...);
--- Click 'Copy Migration SQL' above to copy full schema with RLS policies & composite indexes`}
+{`-- Run once in your Supabase SQL Editor if setting up a fresh project:
+CREATE TABLE IF NOT EXISTS suppliers (id UUID PRIMARY KEY, name TEXT, is_vat_registered BOOLEAN DEFAULT false, vat_number TEXT, vat_rate NUMERIC DEFAULT 18, ...);
+CREATE TABLE IF NOT EXISTS purchase_orders (id UUID PRIMARY KEY, po_number TEXT, supplier_id UUID, items JSONB, subtotal NUMERIC, apply_vat BOOLEAN DEFAULT false, vat_amount NUMERIC, total_amount NUMERIC, ...);
+-- Click 'Copy Migration SQL' above for the full schema & RLS policies.`}
               </pre>
 
               {/* SECURE PUBLIC SHARE RPC SCRIPT */}
