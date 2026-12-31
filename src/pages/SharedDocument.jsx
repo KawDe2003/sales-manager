@@ -822,17 +822,6 @@ const SharedDocument = () => {
         </div>
 
         <div className="shared-top-actions" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          {isPreview && (
-            <button 
-              type="button"
-              onClick={() => navigate('/quotations')} 
-              className="btn btn-secondary" 
-              style={{ background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8', border: '1px solid rgba(99, 102, 241, 0.3)', height: '42px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
-              title="Return to Quotations dashboard"
-            >
-              <ArrowLeft size={16} /> Back to Quotations
-            </button>
-          )}
           <button type="button" onClick={() => window.print()} className="btn btn-secondary" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.15)', height: '42px' }}>
             <Printer size={18} /> Print PDF
           </button>
