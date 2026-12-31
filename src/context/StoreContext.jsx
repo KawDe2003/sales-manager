@@ -319,10 +319,10 @@ export default function StoreContextProvider({ children }) {
     ownerPhone: '0728408880',
     companyEmail: 'info@seynex.lk',
     bankDetails: {
-      accountName: 'SEYNEX ENTERPRISES PVT LTD',
-      bank: 'Commercial Bank of Ceylon',
-      branch: 'Colombo 03 Branch',
-      accountNumber: '8004 9123 4567'
+      accountName: 'B M A P K DE SILVA',
+      bank: 'Sampath Bank',
+      branch: 'Ratmalana Branch',
+      accountNumber: '1018 5281 9432'
     },
     quoteTemplate: 'Hi {name},\nHere is your quotation #{quoteNumber} from Seynex Enterprises.\nTotal Amount: LKR {amount}\nView Quote: {link}',
     thankYouTemplate: 'Hi {name},\nThank you for choosing Seynex Enterprises! Payment received for Invoice {invoiceNumber}.\nYour account is up to date.',
@@ -330,7 +330,7 @@ export default function StoreContextProvider({ children }) {
     invoiceReminderTemplate: 'Hi {name},\nReminder from Seynex Enterprises: Invoice {invoiceNumber} balance LKR {amount} is due. Kindly arrange settlement.',
     birthdayTemplate: 'Happy Birthday {name}! Wishing you prosperity and success from Seynex Enterprises!',
     cashReceivedTemplate: 'Hi {name},\nPayment Received! Seynex Enterprises received LKR {amount} for {documentType} #{number}. Thank you!',
-    autoRenewalEnabled: true,
+    autoRenewalEnabled: false,
     autoRenewalDays: '15,7,3,1,0',
     autoInvoiceEnabled: false,
     autoInvoiceDays: 3,
@@ -6002,8 +6002,8 @@ export default function StoreContextProvider({ children }) {
     today.setHours(0, 0, 0, 0); 
     const todayStr = today.toISOString().split('T')[0];
     
-    // 1. Check Upcoming & Due Renewals
-    if (smsConfig?.autoRenewalEnabled !== false) {
+    // 1. Check Upcoming & Due Renewals (opt-in only — never auto-popup on load)
+    if (smsConfig?.autoRenewalEnabled === true) {
       const daysArray = String(smsConfig?.autoRenewalDays || '15,7,3,1,0').split(',').map(d => parseInt(d.trim(), 10)).filter(d => !isNaN(d));
 
       customers.forEach((c, index) => {

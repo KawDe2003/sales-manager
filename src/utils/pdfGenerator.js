@@ -657,47 +657,93 @@ export const generateDocumentPDF = (type, documentData, items) => {
     let currentY = finalY + 18;
 
     const defaultQuoteTerms = [
-      '• Quotation Validity & Delivery',
-      'This quotation is valid for 14 days from the date of issue unless otherwise specified. Hardware delivery and software installation will be scheduled upon receipt of the 70% advance payment.',
+      '1. Payment & Ownership',
+      '• Payment Terms: 70% advance payment is required before installation. The remaining 30% must be settled within seven (7) days of the installation date.',
+      '• Late Payments: We reserve the right to suspend software access or technical support if payments are overdue.',
+      '• Ownership: All hardware remains the property of the supplier until the invoice is settled in full.',
       '',
-      '• Payment Terms',
-      'Payments can be arranged as follows: firstly, you should pay 70% of the quoted amount before installation; after one week (7 days), the rest (30%) should be paid.',
-      'Annual Payment: Subscriptions must be renewed before expiration to avoid service disruption. There are no refunds for early cancellations.',
+      '2. Warranty Policy & Cancellation',
+      '• Effective Date: The warranty period starts strictly from the Date of the Invoice.',
+      '• Coverage: Limited to manufacturing defects only.',
+      '• Warranty Voidance: The warranty is automatically cancelled / voided if:',
+      '  - The device is damaged by Power Surges, Lightning, or High Voltage. (We strongly recommend using a Surge Protector/UPS.)',
+      '  - The warranty seal is broken or the device is opened by unauthorized persons.',
+      '  - The device is damaged by water, fire, physical impact, or insect infestation (e.g., ants inside the sensor).',
+      '  - The device is used with an incompatible or faulty power adapter.',
       '',
-      '• Payment Methods & Bank Details',
-      'We accept bank transfers. Users are responsible for any transaction fees.',
-      'Account Name: B M A P K DE SILVA | Bank: Sampath Bank | Branch: Ratmalana Branch | Account No: 1018 5281 9432',
+      '3. Post-Warranty & Service Extension',
+      '• After the warranty period ends, all free technical support and hardware coverage will cease.',
+      '• Service Extension: The customer must purchase a Service Extension Certificate immediately after the warranty expires to continue receiving technical assistance, software updates, and maintenance.',
       '',
-      '• ZKTeco Fingerprint Device',
-      'The software is compatible with ZKTeco Fingerprint Devices for member check-in and attendance tracking. Users are responsible for purchasing and maintaining their own ZKTeco devices. The Company provides integration support but is not responsible for hardware malfunctions or third-party technical issues.',
+      '4. Installation & Site Requirements',
+      '• Environment: The customer must provide a clean, dry environment for the device.',
+      '• Connectivity: A stable LAN/Internet connection and a dedicated power point must be ready at the time of installation. (One Meter)',
+      '• Site Visits: One (1) site visit for installation is included. Additional visits due to site unreadiness or customer errors will incur a Service Charge.',
       '',
-      '• Warranty & Post-Warranty Support',
-      'The warranty applies only to manufacturing defects and does not cover damages caused by misuse, improper installation, or external factors. Warranty claims must be submitted with proof of purchase and within the warranty period. After the warranty period, support and repairs will be provided with applicable replacement charges.',
+      '5. Training & Support',
+      '• User Training: We provide one-time training for up to two (2) staff members at the time of installation. Subsequent training sessions for new staff will be a paid service.',
+      '• Support Hours: Technical support is available during business hours: 9:00AM–5:30PM, Mon–Fri.',
+      '• Transport Fees: For any on-site support (even during warranty), a Transport Fee will be charged based on the distance from our office.',
       '',
-      '• Service Usage, Data Privacy & Liability',
-      'The software is provided as-is. Unauthorized access, sharing, or modification is prohibited. User data is processed securely (Encrypted) and will not be shared without consent unless required by law. Seynex Technology is not responsible for any losses arising from software use.',
+      '6. Data Loss & Liability (Crucial)',
+      '• No Liability for Data: We are not liable for any data loss, including attendance logs or member records, caused by hardware failure, software issues, or PC crashes.',
+      '• Backup: It is the customer\'s sole responsibility to perform daily/weekly data backups.',
+      '• General Liability: Senex Technology is not responsible for any financial loss or business disruption resulting from the use or downtime of the fingerprint system.',
       '',
-      '• Support, Confidentiality & Governing Law',
-      'Technical support is provided during standard business hours; out-of-warranty on-site visits may incur additional charges. Both parties agree to keep all pricing and technical details confidential. Governed by the laws of Sri Lanka.'
+      '7. Repairs & Replacement',
+      '• Turnaround Time (TAT): Hardware repairs may take 7–14 working days depending on the defect.',
+      '• Backup Units: We do not provide "temporary" backup devices while your unit is being repaired unless a separate maintenance contract is signed.',
+      '',
+      '8. Bank Details',
+      '• Account Name: B M A P K DE SILVA',
+      '• Bank: Sampath Bank',
+      '• Branch: Ratmalana Branch',
+      '• Account Number: 1018 5281 9432'
     ].join('\n');
 
     const defaultInvoiceTerms = [
-      '• Invoice Payment & Due Date',
-      'All payments must be made on or before the due date specified on this invoice. Late payments may result in service suspension or late payment fees.',
-      'Annual Subscriptions: Must be renewed prior to expiration to avoid service disruption. No refunds are issued for early cancellations.',
+      '1. Payment & Ownership',
+      '• Due Date: All payments must be settled on or before the due date specified on this invoice. For installation invoices: 70% advance prior to installation and remaining 30% within seven (7) days of installation.',
+      '• Late Payments: We reserve the right to suspend software access, cloud push sync, or technical support if payments are overdue.',
+      '• Ownership: All hardware remains the property of the supplier until this invoice is settled in full.',
+      '• Subscriptions: Annual / Bi-Annual cloud and server fees must be renewed before expiration to avoid service disruption. No refunds are issued for early cancellations.',
       '',
-      '• Payment Methods & Bank Details',
-      'We accept bank transfers. Customers are responsible for any bank or transaction fees.',
-      'Account Name: B M A P K DE SILVA | Bank: Sampath Bank | Branch: Ratmalana Branch | Account No: 1018 5281 9432',
+      '2. Warranty Policy & Cancellation',
+      '• Effective Date: The warranty period starts strictly from the Date of the Invoice.',
+      '• Coverage: Limited to manufacturing defects only.',
+      '• Warranty Voidance: The warranty is automatically cancelled / voided if:',
+      '  - The device is damaged by Power Surges, Lightning, or High Voltage. (We strongly recommend using a Surge Protector/UPS.)',
+      '  - The warranty seal is broken or the device is opened by unauthorized persons.',
+      '  - The device is damaged by water, fire, physical impact, or insect infestation (e.g., ants inside the sensor).',
+      '  - The device is used with an incompatible or faulty power adapter.',
       '',
-      '• Warranty & Replacement Charges',
-      'Hardware warranty applies strictly to manufacturing defects within the warranty period with proof of purchase. After the warranty period, support and repairs will be provided with applicable replacement charges.',
+      '3. Post-Warranty & Service Extension',
+      '• After the warranty period ends, all free technical support and hardware coverage will cease.',
+      '• Service Extension: A Service Extension Certificate is required after warranty expiry to continue receiving technical assistance, software updates, and maintenance.',
       '',
-      '• Service Usage, Data Privacy & Liability',
-      'Unauthorized access, sharing, or modification of the software is prohibited. User data is processed securely (Encrypted). Seynex Technology is not liable for any indirect or consequential losses arising from software use.',
+      '4. Installation & Site Requirements',
+      '• Environment: The customer must provide a clean, dry environment for the device with a stable LAN/Internet connection and dedicated power point (within One Meter).',
+      '• Site Visits: Additional site visits due to site unreadiness or customer-side issues will incur a Service Charge.',
       '',
-      '• Termination & Governing Law',
-      'Non-compliance with payment or service terms may result in service suspension. Governed by the laws of Sri Lanka.'
+      '5. Training & Support',
+      '• User Training: One-time training covers up to two (2) staff members. Subsequent training sessions for new staff will be a paid service.',
+      '• Support Hours: Technical support is available during business hours: 9:00AM–5:30PM, Mon–Fri.',
+      '• Transport Fees: On-site support visits (even during warranty) incur a Transport Fee based on distance from our office.',
+      '',
+      '6. Data Loss & Liability (Crucial)',
+      '• No Liability for Data: We are not liable for any data loss, including attendance logs or member records, caused by hardware failure, software issues, or PC crashes.',
+      '• Backup: It is the customer\'s sole responsibility to perform daily/weekly data backups.',
+      '• General Liability: Senex Technology is not responsible for any financial loss or business disruption resulting from the use or downtime of the fingerprint system.',
+      '',
+      '7. Repairs & Replacement',
+      '• Turnaround Time (TAT): Hardware repairs may take 7–14 working days depending on the defect.',
+      '• Backup Units: Temporary backup devices are not provided during repairs unless a separate maintenance contract is signed.',
+      '',
+      '8. Bank Details',
+      '• Account Name: B M A P K DE SILVA',
+      '• Bank: Sampath Bank',
+      '• Branch: Ratmalana Branch',
+      '• Account Number: 1018 5281 9432'
     ].join('\n');
 
     const unifiedTermsText = documentData?.agreementTerms || documentData?.paymentTerms || (
@@ -758,28 +804,30 @@ export const generateDocumentPDF = (type, documentData, items) => {
           currentY += 3;
           return;
         }
+        const isSectionHeading = /^\d+\.\s/.test(line);
         const isBullet = line.startsWith('•');
-        const xPos = isBullet ? 14 : 20;
-        const maxWidth = isBullet ? 182 : 176;
+        const isSubBullet = line.startsWith('- ');
+        const xPos = isSectionHeading ? 14 : (isBullet ? 17 : (isSubBullet ? 23 : 20));
+        const maxWidth = isSectionHeading ? 182 : (isBullet ? 179 : (isSubBullet ? 173 : 176));
 
-        doc.setFontSize(isBullet ? 9.5 : 8.5);
-        doc.setFont('helvetica', isBullet ? 'bold' : 'normal');
+        doc.setFontSize(isSectionHeading ? 9.5 : 8.2);
+        doc.setFont('helvetica', isSectionHeading ? 'bold' : 'normal');
         const wrapped = doc.splitTextToSize(line, maxWidth);
-        const blockHeight = wrapped.length * 4.3;
+        const blockHeight = wrapped.length * 4.1;
 
-        if (currentY + blockHeight > pageHeight - 36) {
+        if (currentY + blockHeight > pageHeight - 30) {
           doc.addPage();
           currentY = 20;
         }
 
-        if (isBullet) {
+        if (isSectionHeading) {
           doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
         } else {
-          doc.setTextColor(80, 80, 80);
+          doc.setTextColor(70, 75, 85);
         }
 
         doc.text(wrapped, xPos, currentY);
-        currentY += blockHeight + (isBullet ? 1.5 : 1);
+        currentY += blockHeight + (isSectionHeading ? 1.8 : 1);
       });
 
       // Attractive Wishes / Thank You Box
